@@ -1,0 +1,47 @@
+name: Verify Phase 1
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: linkus
+          POSTGRES_PASSWORD: linkus_local_only
+          POSTGRES_DB: linkus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U linkus -d linkus"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://linkus:linkus_local_only@127.0.0.1:5432/linkus
+      AUTH_SECRET: ci-only-synthetic-session-secret-not-for-deployment
+      AUTH_URL: http://localhost:3000
+      AUTH_TRUST_HOST: "true"
+      DEMO_AUTH: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e

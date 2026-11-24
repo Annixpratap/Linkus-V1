@@ -1,0 +1,8 @@
+node_modules
+.next
+.local
+pnpm-lock.yaml
+interview-platform-codex-prompt.md
+next-env.d.ts
+test-results
+playwright-report

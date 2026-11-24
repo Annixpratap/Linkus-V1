@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+}
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  name String
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  roles UserRole[]
+  profile CandidateProfile?
+  memberships OrganizationMembership[]
+  applications InterviewerApplication[]
+  attempts Attempt[]
+  audits AuditEvent[]
+}
+model UserRole {
+  userId String
+  role String
+  user User @relation(fields: [userId], references: [id])
+  @@id([userId, role])
+}
+model CandidateProfile {
+  userId String @id
+  displayName String
+  user User @relation(fields: [userId], references: [id])
+}
+model Organization {
+  id String @id @default(cuid())
+  name String @unique
+  active Boolean @default(true)
+  memberships OrganizationMembership[]
+  shares ResultShare[]
+}
+model OrganizationMembership {
+  userId String
+  organizationId String
+  active Boolean @default(true)
+  user User @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@id([userId, organizationId])
+  @@index([organizationId, active])
+}
+model Domain {
+  id String @id @default(cuid())
+  name String @unique
+  description String
+  topics SyllabusTopic[]
+  assessments Assessment[]
+  applications InterviewerApplication[]
+}
+model SyllabusTopic {
+  id String @id @default(cuid())
+  domainId String
+  title String
+  description String
+  domain Domain @relation(fields: [domainId], references: [id])
+  @@index([domainId])
+}
+model Assessment {
+  id String @id @default(cuid())
+  domainId String
+  title String
+  level String @default("Beginner")
+  domain Domain @relation(fields: [domainId], references: [id])
+  versions AssessmentVersion[]
+  @@index([domainId])
+}
+model AssessmentVersion {
+  id String @id @default(cuid())
+  assessmentId String
+  number Int
+  status String @default("DRAFT")
+  timeLimitMinutes Int @default(20)
+  publishedAt DateTime?
+  assessment Assessment @relation(fields: [assessmentId], references: [id])
+  questions Question[]
+  attempts Attempt[]
+  @@unique([assessmentId, number])
+}
+model Question {
+  id String @id @default(cuid())
+  versionId String
+  position Int
+  text String
+  topic String
+  points Int @default(1)
+  version AssessmentVersion @relation(fields: [versionId], references: [id])
+  options Option[]
+  answers AttemptAnswer[]
+  @@unique([versionId, position])
+}
+model Option {
+  id String @id @default(cuid())
+  questionId String
+  position Int
+  text String
+  correct Boolean @default(false)
+  question Question @relation(fields: [questionId], references: [id])
+  answers AttemptAnswer[]
+  @@unique([questionId, position])
+}
+model Attempt {
+  id String @id @default(cuid())
+  userId String
+  versionId String
+  startedAt DateTime @default(now())
+  deadline DateTime
+  submittedAt DateTime?
+  user User @relation(fields: [userId], references: [id])
+  version AssessmentVersion @relation(fields: [versionId], references: [id])
+  answers AttemptAnswer[]
+  result Result?
+  @@unique([userId, versionId])
+  @@index([versionId])
+}
+model AttemptAnswer {
+  attemptId String
+  questionId String
+  optionId String
+  attempt Attempt @relation(fields: [attemptId], references: [id])
+  question Question @relation(fields: [questionId], references: [id])
+  option Option @relation(fields: [optionId], references: [id])
+  @@id([attemptId, questionId])
+  @@index([questionId])
+  @@index([optionId])
+}
+model Result {
+  id String @id @default(cuid())
+  attemptId String @unique
+  points Int
+  maxPoints Int
+  percentage Float
+  breakdown Json
+  published Boolean @default(true)
+  createdAt DateTime @default(now())
+  attempt Attempt @relation(fields: [attemptId], references: [id])
+  shares ResultShare[]
+}
+model ResultShare {
+  resultId String
+  organizationId String
+  displayName String
+  grantedAt DateTime @default(now())
+  revokedAt DateTime?
+  result Result @relation(fields: [resultId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@id([resultId, organizationId])
+  @@index([organizationId, revokedAt])
+}
+model InterviewerApplication {
+  id String @id @default(cuid())
+  userId String
+  domainId String
+  years Int
+  profileUrl String
+  references String
+  status String @default("PENDING")
+  reason String?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id])
+  domain Domain @relation(fields: [domainId], references: [id])
+  @@unique([userId, domainId])
+  @@index([domainId, status])
+}
+model AuditEvent {
+  id String @id @default(cuid())
+  actorId String
+  action String
+  targetId String
+  detail String
+  createdAt DateTime @default(now())
+  actor User @relation(fields: [actorId], references: [id])
+  @@index([actorId])
+  @@index([createdAt])
+}

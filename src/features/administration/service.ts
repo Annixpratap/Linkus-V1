@@ -1,0 +1,357 @@
+import { db } from "@/lib/db";
+import { requireRole, AccessError } from "@/features/identity/service";
+import { z } from "zod";
+export const questionInput = z.object({
+  text: z.string().trim().min(5).max(2000),
+  topic: z.string().trim().min(2).max(100),
+  options: z.array(z.string().trim().min(1).max(500)).length(4),
+  correctIndex: z.number().int().min(0).max(3),
+});
+const draftInput = z.object({
+  assessmentId: z.string(),
+  timeLimitMinutes: z.number().int().min(1).max(180),
+  questions: z.array(questionInput).min(1).max(100),
+});
+export async function adminDashboard(userId: string, page = 1) {
+  await requireRole(userId, "ADMIN");
+  const [
+    applications,
+    domains,
+    assessments,
+    audits,
+    organizations,
+    memberships,
+  ] = await Promise.all([
+    db.interviewerApplication.findMany({
+      include: { user: true, domain: true },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      skip: (page - 1) * 20,
+    }),
+    db.domain.findMany({ include: { topics: true } }),
+    db.assessment.findMany({
+      include: { versions: { orderBy: { number: "desc" } } },
+    }),
+    db.auditEvent.findMany({
+      include: { actor: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      skip: (page - 1) * 20,
+    }),
+    db.organization.findMany({ orderBy: { name: "asc" } }),
+    db.organizationMembership.findMany({
+      include: { organization: true, user: true },
+      take: 100,
+    }),
+  ]);
+  return {
+    applications,
+    domains,
+    assessments,
+    audits,
+    organizations,
+    memberships,
+  };
+}
+export async function reviewApplication(
+  userId: string,
+  id: string,
+  status: string,
+  reason: string,
+) {
+  await requireRole(userId, "ADMIN");
+  const decision = z.enum(["APPROVED", "REJECTED"]).parse(status);
+  const detail = z.string().trim().min(5).max(1000).parse(reason);
+  await db.$transaction(async (tx) => {
+    const application = await tx.interviewerApplication.findUnique({
+      where: { id },
+    });
+    if (!application || application.userId === userId)
+      throw new AccessError("Cannot review your own application");
+    await tx.interviewerApplication.update({
+      where: { id },
+      data: { status: decision, reason: detail },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: `INTERVIEWER_${decision}`,
+        targetId: id,
+        detail,
+      },
+    });
+  });
+}
+export async function saveTopic(userId: string, input: unknown) {
+  await requireRole(userId, "ADMIN");
+  const data = z
+    .object({
+      id: z.string().optional(),
+      domainId: z.string(),
+      title: z.string().trim().min(2).max(100),
+      description: z.string().trim().min(5).max(2000),
+    })
+    .parse(input);
+  const { id, ...values } = data;
+  await db.$transaction(async (tx) => {
+    const topic = id
+      ? await tx.syllabusTopic.update({ where: { id }, data: values })
+      : await tx.syllabusTopic.create({ data: values });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: "SYLLABUS_UPDATED",
+        targetId: topic.id,
+        detail: values.title,
+      },
+    });
+  });
+}
+export async function createDraft(userId: string, input: unknown) {
+  await requireRole(userId, "ADMIN");
+  const data = draftInput.parse(input);
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Assessment" WHERE id = ${data.assessmentId} FOR UPDATE`;
+    const last = await tx.assessmentVersion.findFirst({
+      where: { assessmentId: data.assessmentId },
+      orderBy: { number: "desc" },
+    });
+    const version = await tx.assessmentVersion.create({
+      data: {
+        assessmentId: data.assessmentId,
+        number: (last?.number ?? 0) + 1,
+        timeLimitMinutes: data.timeLimitMinutes,
+        questions: {
+          create: data.questions.map((q, position) => ({
+            text: q.text,
+            topic: q.topic,
+            position,
+            points: 1,
+            options: {
+              create: q.options.map((text, index) => ({
+                text,
+                position: index,
+                correct: index === q.correctIndex,
+              })),
+            },
+          })),
+        },
+      },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: "ASSESSMENT_DRAFTED",
+        targetId: version.id,
+        detail: `Version ${version.number}`,
+      },
+    });
+    return version;
+  });
+}
+export async function editDraftQuestion(
+  userId: string,
+  versionId: string,
+  position: number,
+  input: unknown,
+) {
+  await requireRole(userId, "ADMIN");
+  const q = questionInput.parse(input);
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "AssessmentVersion" WHERE id = ${versionId} FOR UPDATE`;
+    const v = await tx.assessmentVersion.findUnique({
+      where: { id: versionId },
+    });
+    if (v?.status !== "DRAFT")
+      throw new AccessError("Only drafts can be edited");
+    const question = await tx.question.findUniqueOrThrow({
+      where: { versionId_position: { versionId, position } },
+    });
+    await tx.option.deleteMany({ where: { questionId: question.id } });
+    await tx.question.update({
+      where: { id: question.id },
+      data: {
+        text: q.text,
+        topic: q.topic,
+        options: {
+          create: q.options.map((text, index) => ({
+            text,
+            position: index,
+            correct: index === q.correctIndex,
+          })),
+        },
+      },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: "DRAFT_EDITED",
+        targetId: versionId,
+        detail: `Question ${position + 1}`,
+      },
+    });
+  });
+}
+export async function publishVersion(userId: string, id: string) {
+  await requireRole(userId, "ADMIN");
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "AssessmentVersion" WHERE id = ${id} FOR UPDATE`;
+    const version = await tx.assessmentVersion.findUnique({
+      where: { id },
+      include: { questions: { include: { options: true } } },
+    });
+    if (!version || version.status !== "DRAFT")
+      throw new AccessError("Only drafts can be published");
+    if (
+      version.questions.length !== 10 ||
+      version.questions.some(
+        (q) =>
+          q.points !== 1 ||
+          q.options.length !== 4 ||
+          q.options.filter((o) => o.correct).length !== 1,
+      )
+    )
+      throw new Error(
+        "Publication requires ten equal-point questions with four options and one key each",
+      );
+    await tx.assessmentVersion.update({
+      where: { id },
+      data: { status: "PUBLISHED", publishedAt: new Date() },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: "ASSESSMENT_PUBLISHED",
+        targetId: id,
+        detail: `Version ${version.number}`,
+      },
+    });
+  });
+}
+export async function provisionEmployer(
+  userId: string,
+  organizationName: string,
+  email: string,
+  name: string,
+) {
+  await requireRole(userId, "ADMIN");
+  const data = z
+    .object({
+      organizationName: z.string().trim().min(2).max(100),
+      email: z.email(),
+      name: z.string().trim().min(2).max(100),
+    })
+    .parse({ organizationName, email, name });
+  await db.$transaction(async (tx) => {
+    const organization = await tx.organization.upsert({
+      where: { name: data.organizationName },
+      update: {},
+      create: { name: data.organizationName },
+    });
+    const user = await tx.user.upsert({
+      where: { email: data.email },
+      update: {},
+      create: { email: data.email, name: data.name },
+    });
+    await tx.organizationMembership.upsert({
+      where: {
+        userId_organizationId: {
+          userId: user.id,
+          organizationId: organization.id,
+        },
+      },
+      update: { active: true },
+      create: { userId: user.id, organizationId: organization.id },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: "EMPLOYER_PROVISIONED",
+        targetId: organization.id,
+        detail: user.id,
+      },
+    });
+  });
+}
+export async function revokeMembership(
+  userId: string,
+  memberId: string,
+  organizationId: string,
+) {
+  await requireRole(userId, "ADMIN");
+  await db.$transaction(async (tx) => {
+    await tx.organizationMembership.update({
+      where: { userId_organizationId: { userId: memberId, organizationId } },
+      data: { active: false },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: "MEMBERSHIP_REVOKED",
+        targetId: organizationId,
+        detail: memberId,
+      },
+    });
+  });
+}
+export async function draftDetails(userId: string, id: string) {
+  await requireRole(userId, "ADMIN");
+  return db.assessmentVersion.findUniqueOrThrow({
+    where: { id },
+    include: {
+      questions: {
+        orderBy: { position: "asc" },
+        include: { options: { orderBy: { position: "asc" } } },
+      },
+    },
+  });
+}
+export async function saveDomain(userId: string, input: unknown) {
+  await requireRole(userId, "ADMIN");
+  const data = z
+    .object({
+      id: z.string().optional(),
+      name: z.string().trim().min(2).max(100),
+      description: z.string().trim().min(5).max(2000),
+    })
+    .parse(input);
+  const { id, ...values } = data;
+  await db.$transaction(async (tx) => {
+    const domain = id
+      ? await tx.domain.update({ where: { id }, data: values })
+      : await tx.domain.create({ data: values });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: "DOMAIN_UPDATED",
+        targetId: domain.id,
+        detail: values.name,
+      },
+    });
+  });
+}
+export async function reviewResults(userId: string, page = 1) {
+  await requireRole(userId, "ADMIN");
+  return db.result.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    skip: (page - 1) * 20,
+    select: {
+      id: true,
+      percentage: true,
+      points: true,
+      maxPoints: true,
+      createdAt: true,
+      published: true,
+      breakdown: true,
+      attempt: {
+        select: {
+          user: { select: { name: true } },
+          version: {
+            select: { number: true, assessment: { select: { title: true } } },
+          },
+        },
+      },
+    },
+  });
+}

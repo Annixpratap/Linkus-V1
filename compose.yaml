@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:17.12
+    environment:
+      POSTGRES_USER: linkus
+      POSTGRES_PASSWORD: linkus_local_only
+      POSTGRES_DB: linkus
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["linkus_pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U linkus -d linkus"]
+      interval: 5s
+      retries: 10
+volumes:
+  linkus_pg:
