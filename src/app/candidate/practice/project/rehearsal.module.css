@@ -1,0 +1,39 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(2rem, 7vw, 6rem);
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  padding-block: 2.5rem;
+  overflow-wrap: anywhere;
+}
+.layout select {
+  text-overflow: ellipsis;
+}
+.layout label:first-child {
+  margin-top: 0;
+}
+.layout h2 {
+  font-size: 1.75rem;
+}
+.layout textarea {
+  font-size: 1rem;
+}
+.text {
+  margin-block: 1rem;
+  white-space: pre-wrap;
+}
+.prompt {
+  margin-block: 1rem;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 1rem;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+}

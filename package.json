@@ -8,6 +8,13 @@
     "node": ">=24.11.0 <25"
   },
   "scripts": {
+    "media:setup": "python scripts/setup-media.py",
+    "practice:setup": "python -B scripts/setup-practice.py",
+    "practice:check": "tsx scripts/check-practice.ts",
+    "privacy:inventory": "node scripts/retention-inventory.mjs",
+    "privacy:preview": "tsx scripts/retention-preview.ts",
+    "privacy:media": "python -B scripts/media_retention.py",
+    "media:start": "python -u scripts/interview-media.py",
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
@@ -17,11 +24,14 @@
     "test:e2e": "node scripts/test-database.mjs browser",
     "format": "prettier --write src tests scripts",
     "db:generate": "prisma generate",
+    "identity:invite": "tsx scripts/invite-identity.ts",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "demo:talent": "tsx scripts/demo-talent.ts",
     "db:local": "node scripts/local-postgres.mjs"
   },
   "dependencies": {
+    "@clerk/nextjs": "7.10.10",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "dotenv": "18.0.10",

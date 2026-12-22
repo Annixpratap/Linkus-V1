@@ -1,5 +1,8 @@
 node_modules/
+.vscode/
+__pycache__/
 .next/
+.next-e2e/
 .env*
 !.env.example
 .local/

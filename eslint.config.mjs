@@ -13,6 +13,7 @@ export default defineConfig([
   },
   globalIgnores([
     ".next/**",
+    ".next-e2e/**",
     ".local/**",
     "next-env.d.ts",
     "playwright-report/**",

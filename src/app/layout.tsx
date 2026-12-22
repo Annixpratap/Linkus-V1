@@ -1,58 +1,159 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { auth, signOut } from "@/auth";
+import WorkspaceLinks from "./workspace-links";
+import { ClerkProvider, SignOutButton } from "@clerk/nextjs";
+import { signOut } from "@/auth";
+import { optionalSessionActor } from "@/lib/session";
+import { clerkConfigured } from "@/lib/clerk-config";
+import { privacyIntakeAvailable } from "@/features/privacy/service";
 import "./globals.css";
+
 export const metadata: Metadata = {
-  title: "Linkus · Skills with evidence",
+  title: "Linkus · Get hired for the work you can do",
   description:
-    "Study, assess, and share domain-specific skill evidence on your terms.",
+    "Show hiring teams how you solve problems. Build a project profile, interview with a professional and get discovered on a domain leaderboard.",
 };
+
 export const dynamic = "force-dynamic";
+
+function IdentityProvider({ children }: { children: React.ReactNode }) {
+  return clerkConfigured ? (
+    <ClerkProvider signInUrl="/login" signInForceRedirectUrl="/workspace">
+      {children}
+    </ClerkProvider>
+  ) : (
+    children
+  );
+}
+
 export default async function Layout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
+  const identity = await optionalSessionActor();
+  const actor = identity?.user;
+  const roles = new Set(actor?.roles.map((role) => role.role) ?? []);
+  const primaryRole = actor?.roles[0]?.role;
+  const links = [
+    ...(roles.has("CANDIDATE")
+      ? [
+          { href: "/candidate", label: "Workspace" },
+          { href: "/candidate/profile", label: "Profile" },
+          { href: "/candidate/practice", label: "Practice" },
+          { href: "/candidate/visibility", label: "Get discovered" },
+          { href: "/professional", label: "Interview others" },
+        ]
+      : []),
+    ...(roles.has("EMPLOYER")
+      ? [{ href: "/employer", label: "Find candidates" }]
+      : []),
+    ...(roles.has("ADMIN")
+      ? [{ href: "/admin", label: "Administration" }]
+      : []),
+    ...(privacyIntakeAvailable
+      ? [{ href: "/account/privacy", label: "Privacy requests" }]
+      : []),
+  ];
+
   return (
-    <html lang="en">
-      <body>
-        <a className="skip" href="#main">
-          Skip to content
-        </a>
-        <header>
-          <nav aria-label="Main navigation">
-            <Link className="brand" href="/">
-              linkus<span>.</span>
-            </Link>
-            <Link href="/candidate">Learn & assess</Link>
-            <Link href="/professional">Interviewers</Link>
-            <Link href="/employer">Employer</Link>
-            {session?.user ? (
-              <>
-                <span className="small muted">{session.user.name}</span>
-                <form
-                  action={async () => {
-                    "use server";
-                    await signOut({ redirectTo: "/login" });
-                  }}
-                >
-                  <button className="nav-button">Sign out</button>
-                </form>
-              </>
-            ) : (
-              <Link className="button" href="/login">
-                Sign in
-              </Link>
-            )}
-          </nav>
-        </header>
-        <main id="main">{children}</main>
-        <footer>
-          Linkus · Phase 1 pilot · Synthetic assessment content. Evidence
-          supports human judgment.
-        </footer>
-      </body>
-    </html>
+    <IdentityProvider>
+      <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+        <body>
+          <a className="skip" href="#main">
+            Skip to content
+          </a>
+          <header className="site-header">
+            <nav
+              className={actor ? "site-nav is-authenticated" : "site-nav"}
+              aria-label="Main navigation"
+            >
+              <div className="row-start">
+                <Link className="brand-link" href="/">
+                  <span className="brand-mark" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M9 12l2 2 4-4" />
+                      <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+                    </svg>
+                  </span>
+                  <span>
+                    linkus<span style={{ color: "var(--brand)" }}>.</span>
+                  </span>
+                </Link>
+                {actor ? (
+                  <WorkspaceLinks name={actor.name} items={links} />
+                ) : (
+                  <div className="nav-links">
+                    <Link className="nav-item" href="/#how-it-works">
+                      How it works
+                    </Link>
+                    <Link className="nav-item" href="/#evidence">
+                      How ratings work
+                    </Link>
+                  </div>
+                )}
+              </div>
+              <div className="nav-user">
+                {actor ? (
+                  <>
+                    <span className="user-pill">
+                      <span className="user-dot" aria-hidden="true" />
+                      <span>{actor.name}</span>
+                      {primaryRole && (
+                        <span
+                          className="muted small"
+                          style={{ fontWeight: 500 }}
+                        >
+                          · {primaryRole.toLowerCase()}
+                        </span>
+                      )}
+                    </span>
+                    {identity?.source === "clerk" ? (
+                      <SignOutButton redirectUrl="/login">
+                        <button className="nav-button">Sign out</button>
+                      </SignOutButton>
+                    ) : (
+                      <form
+                        action={async () => {
+                          "use server";
+                          await signOut({ redirectTo: "/login" });
+                        }}
+                      >
+                        <button className="nav-button">Sign out</button>
+                      </form>
+                    )}
+                  </>
+                ) : (
+                  <Link className="button" href="/login">
+                    Sign in
+                  </Link>
+                )}
+              </div>
+            </nav>
+          </header>
+          <main id="main" tabIndex={-1}>{children}</main>
+          <footer className="site-footer">
+            <div className="site-footer-inner">
+              <span>
+                Linkus · Invitation-only local pilot · Synthetic demonstration
+                content.
+              </span>
+              <span>
+                Practice and interview results support human judgment.
+              </span>
+            </div>
+          </footer>
+        </body>
+      </html>
+    </IdentityProvider>
   );
 }

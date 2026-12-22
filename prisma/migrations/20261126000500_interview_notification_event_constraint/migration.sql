@@ -1,0 +1,5 @@
+ALTER TABLE "InterviewNotification"
+  ADD CONSTRAINT "interview_notification_event_type" CHECK ("eventType" IN (
+    'BOOKED', 'CANCELLED', 'RESCHEDULED', 'REASSIGNED', 'REASSIGNMENT_REQUIRED',
+    'NO_SHOW_REVIEW', 'NO_SHOW_RECORDED', 'MEETING_LINK_UPDATED'
+  ));

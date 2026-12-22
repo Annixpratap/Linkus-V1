@@ -1,0 +1,144 @@
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 0 40px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.counts > div {
+  padding: 14px 16px 14px 0;
+}
+
+.counts > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+}
+
+.counts dt {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.counts dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  column-gap: 64px;
+  align-items: start;
+}
+
+.layout > * {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.layout > .side {
+  grid-column: 2;
+  grid-row: 1 / span 12;
+  border-left: 1px solid var(--line);
+  padding-left: 32px;
+}
+
+.section:not(:first-child) {
+  border-top: 1px solid var(--line);
+  margin-top: 40px;
+  padding-top: 32px;
+}
+
+.attentionList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.attentionList > li {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+
+.attentionList p {
+  margin: 0;
+}
+
+.application {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+
+.application:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.application h3 {
+  margin: 0;
+}
+
+.application p {
+  margin: 4px 0 0;
+}
+
+.applicationHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.applicationState {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.rejected {
+  color: var(--danger);
+}
+
+.applyForm {
+  max-width: 36rem;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .counts > div:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .counts > div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout > .side {
+    grid-column: 1;
+    grid-row: auto;
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    margin-top: 40px;
+    padding-top: 32px;
+  }
+}

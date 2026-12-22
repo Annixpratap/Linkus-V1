@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
+import { clerkKeysPresent } from "@/lib/clerk-config";
 import { requireRole, AccessError } from "@/features/identity/service";
 import { z } from "zod";
+import { enqueueInterviewNotification } from "@/features/interviews/notifications";
 export const questionInput = z.object({
   text: z.string().trim().min(5).max(2000),
   topic: z.string().trim().min(2).max(100),
@@ -21,10 +23,15 @@ export async function adminDashboard(userId: string, page = 1) {
     audits,
     organizations,
     memberships,
+    applicationCount,
+    auditCount,
+    membershipCount,
+    pendingApplicationCount,
+    activeMembershipCount,
   ] = await Promise.all([
     db.interviewerApplication.findMany({
       include: { user: true, domain: true },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 20,
       skip: (page - 1) * 20,
     }),
@@ -34,15 +41,22 @@ export async function adminDashboard(userId: string, page = 1) {
     }),
     db.auditEvent.findMany({
       include: { actor: { select: { name: true } } },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 20,
       skip: (page - 1) * 20,
     }),
     db.organization.findMany({ orderBy: { name: "asc" } }),
     db.organizationMembership.findMany({
       include: { organization: true, user: true },
-      take: 100,
+      orderBy: [{ organizationId: "asc" }, { userId: "asc" }],
+      take: 20,
+      skip: (page - 1) * 20,
     }),
+    db.interviewerApplication.count(),
+    db.auditEvent.count(),
+    db.organizationMembership.count(),
+    db.interviewerApplication.count({ where: { status: "PENDING" } }),
+    db.organizationMembership.count({ where: { active: true } }),
   ]);
   return {
     applications,
@@ -51,6 +65,11 @@ export async function adminDashboard(userId: string, page = 1) {
     audits,
     organizations,
     memberships,
+    applicationCount,
+    auditCount,
+    membershipCount,
+    pendingApplicationCount,
+    activeMembershipCount,
   };
 }
 export async function reviewApplication(
@@ -68,11 +87,15 @@ export async function reviewApplication(
     });
     if (!application || application.userId === userId)
       throw new AccessError("Cannot review your own application");
+    for (const actorId of [...new Set([userId, application.userId])].sort()) {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${actorId} FOR UPDATE`;
+    }
+    await tx.$queryRaw`SELECT "id" FROM "InterviewerApplication" WHERE "id" = ${id} FOR UPDATE`;
     await tx.interviewerApplication.update({
       where: { id },
       data: { status: decision, reason: detail },
     });
-    await tx.auditEvent.create({
+    const decisionAudit = await tx.auditEvent.create({
       data: {
         actorId: userId,
         action: `INTERVIEWER_${decision}`,
@@ -80,6 +103,45 @@ export async function reviewApplication(
         detail,
       },
     });
+    if (decision === "REJECTED") {
+      const now = await tx.$queryRaw<
+        { now: Date }[]
+      >`SELECT clock_timestamp() AS now`;
+      const affected = await tx.interviewSession.findMany({
+        where: {
+          interviewerId: application.userId,
+          domainId: application.domainId,
+          status: "SCHEDULED",
+          startsAt: { gt: now[0].now },
+        },
+        select: { id: true },
+      });
+      if (affected.length) {
+        await tx.interviewSession.updateMany({
+          where: {
+            id: { in: affected.map(({ id: sessionId }) => sessionId) },
+            status: "SCHEDULED",
+          },
+          data: { status: "REASSIGNMENT_REQUIRED", meetingUrl: null },
+        });
+        await tx.auditEvent.createMany({
+          data: affected.map(({ id: sessionId }) => ({
+            actorId: userId,
+            action: "INTERVIEW_SESSION_REASSIGNMENT_REQUIRED",
+            targetId: sessionId,
+            detail: "Assigned interviewer approval was revoked",
+          })),
+        });
+        for (const { id: sessionId } of affected) {
+          await enqueueInterviewNotification(
+            tx,
+            sessionId,
+            "REASSIGNMENT_REQUIRED",
+            decisionAudit.id,
+          );
+        }
+      }
+    }
   });
 }
 export async function saveTopic(userId: string, input: unknown) {
@@ -228,31 +290,58 @@ export async function publishVersion(userId: string, id: string) {
     });
   });
 }
+export class EmployerProvisioningError extends Error {}
+
 export async function provisionEmployer(
   userId: string,
   organizationName: string,
   email: string,
-  name: string,
 ) {
   await requireRole(userId, "ADMIN");
   const data = z
     .object({
       organizationName: z.string().trim().min(2).max(100),
-      email: z.email(),
-      name: z.string().trim().min(2).max(100),
+      email: z.string().trim().toLowerCase().pipe(z.email()),
     })
-    .parse({ organizationName, email, name });
+    .parse({ organizationName, email });
   await db.$transaction(async (tx) => {
+    const matches = await tx.user.findMany({
+      where: { email: { equals: data.email, mode: "insensitive" } },
+      select: { id: true },
+      take: 2,
+    });
+    if (matches.length !== 1) {
+      throw new EmployerProvisioningError(
+        "Invite one unambiguous identity before granting employer access.",
+      );
+    }
+    // Serialize grants with other operations that update this account.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${matches[0].id} FOR UPDATE`;
+    const user = await tx.user.findUniqueOrThrow({
+      where: { id: matches[0].id },
+    });
+    const demoIdentity =
+      process.env.NODE_ENV !== "production" &&
+      process.env.DEMO_AUTH === "true" &&
+      !clerkKeysPresent &&
+      user.email.toLowerCase().endsWith(".local");
+    if (
+      !user.active ||
+      (!user.githubId && !user.clerkUserId && !demoIdentity)
+    ) {
+      throw new EmployerProvisioningError(
+        "This account must be active and invited before employer access can be granted.",
+      );
+    }
     const organization = await tx.organization.upsert({
       where: { name: data.organizationName },
       update: {},
       create: { name: data.organizationName },
     });
-    const user = await tx.user.upsert({
-      where: { email: data.email },
-      update: {},
-      create: { email: data.email, name: data.name },
-    });
+    if (!organization.active)
+      throw new EmployerProvisioningError(
+        "This organization is inactive. Access cannot be granted.",
+      );
     await tx.organizationMembership.upsert({
       where: {
         userId_organizationId: {
@@ -262,6 +351,11 @@ export async function provisionEmployer(
       },
       update: { active: true },
       create: { userId: user.id, organizationId: organization.id },
+    });
+    await tx.userRole.upsert({
+      where: { userId_role: { userId: user.id, role: "EMPLOYER" } },
+      create: { userId: user.id, role: "EMPLOYER" },
+      update: {},
     });
     await tx.auditEvent.create({
       data: {
@@ -332,26 +426,30 @@ export async function saveDomain(userId: string, input: unknown) {
 }
 export async function reviewResults(userId: string, page = 1) {
   await requireRole(userId, "ADMIN");
-  return db.result.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 20,
-    skip: (page - 1) * 20,
-    select: {
-      id: true,
-      percentage: true,
-      points: true,
-      maxPoints: true,
-      createdAt: true,
-      published: true,
-      breakdown: true,
-      attempt: {
-        select: {
-          user: { select: { name: true } },
-          version: {
-            select: { number: true, assessment: { select: { title: true } } },
+  const [results, totalCount] = await Promise.all([
+    db.result.findMany({
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 20,
+      skip: (page - 1) * 20,
+      select: {
+        id: true,
+        percentage: true,
+        points: true,
+        maxPoints: true,
+        createdAt: true,
+        published: true,
+        breakdown: true,
+        attempt: {
+          select: {
+            user: { select: { name: true } },
+            version: {
+              select: { number: true, assessment: { select: { title: true } } },
+            },
           },
         },
       },
-    },
-  });
+    }),
+    db.result.count(),
+  ]);
+  return { results, totalCount };
 }

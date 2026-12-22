@@ -1,0 +1,37 @@
+# P1-06 policy impact map
+
+**Status:** owner-selected policy defaults are recorded in [ADR 0029](decisions/0029-recommended-pilot-data-policies.md). This map does not authorize a real-candidate pilot or data cleanup. Implement one bounded behavior at a time and preserve existing evidence.
+
+## Assessment policy choices
+
+| Pending choice | Current source evidence | Impact after an owner decision | Safe boundary until then |
+| --- | --- | --- | --- |
+| Retakes and exceptional resets | `Attempt` has a unique `(userId, versionId)` constraint. `startAttempt()` upserts that key and leaves an existing attempt unchanged. Attempt mutations serialize on a row lock; the SQL trigger rejects answer writes after submission or deadline. | A reset cannot be implemented by deleting/replacing the existing attempt without changing history and conflicting with the unique key. Any approved exception needs an explicit, auditable representation that preserves the original attempt/result and a defined sharing effect. | Keep one attempt per version. Do not add reset controls or delete/reopen attempts. |
+| Result validity/expiry | `Result.sharingExpiresAt` stores expiry; migration `20261127000600_result_sharing_expiry` backfills from `createdAt + INTERVAL '6 months'`. `readResult()` and paginated `employerResults()` require an unexpired share; `setShare()` locks the result and rejects grants at/after expiry. | Implemented for employer list/detail and share creation. Candidate result route keeps historical access and hides sharing controls after expiry. Share rows remain as grant history. | Local behavior is implemented; only synthetic data is authorized. Verify future employer export/API paths against this rule. |
+| Corrections | Published question/version content is protected by `prisma/invariants.sql` triggers. `Result.attemptId` is unique. Scoring creates one result during submit/expiry; there is no correction or result-revision service. A share targets one `resultId`. Existing foreign keys use `ON DELETE RESTRICT`. | An approved correction workflow needs a new immutable revision linked to its source, review authority/reason, audit history, an explicit publication state, and new sharing grants. Employer DTOs must expose only the approved revision. Never rewrite the original score or silently transfer its grants. | Preserve existing results and frozen question versions. No direct result edits, backfills, or grant migration. |
+| Extra time/accommodations | `AssessmentVersion.timeLimitMinutes` is bounded 1–180. `startAttempt()` reads the published version, gets database time, and computes the deadline server-side. The attempt key is unique per candidate/version. | An approved allowance needs server-owned authorization and reason storage, an audited grant, and atomic application when the attempt is created. Decide whether already-started attempts can change and how repeated start requests preserve the granted deadline. | Do not accept client-supplied deadlines or add candidate-specific time inputs. Keep the published version limit as the only current source. |
+| Reviewer conflicts | `InterviewerApplication` stores applicant/domain/status/reason but no application-reviewer assignment or conflict declaration. `reviewApplication()` prevents an administrator from reviewing their own application. Phase 2 interview sessions already support private interviewer conflict declarations, admin dispositions, and reassignment holds. | Owner selected conflict declaration/recusal for both workflows. A non-conflicted administrator must reassign to a domain-authorized reviewer. Check application-review workflow before live use; never infer a global interviewer role. | Keep self-review blocked. Session conflict behavior remains governed by its ADR; do not expose private evidence to employers. |
+
+## Data handling and operational choices
+
+| Pending choice | Current source evidence | Impact after an owner decision | Safe boundary until then |
+| --- | --- | --- | --- |
+| Retention and backup expiry | `User` relates to profiles, roles, applications, attempts, memberships, and audit events. `Attempt` relates to answers/results; results relate to shares. Application references, application reasons, audit detail, and actor IDs are stored. The initial migration sets related foreign keys to `ON DELETE RESTRICT`; no retention job is present. Backups are outside the application schema. | Owner accepted ADR 0029's schedule: profile through account life + 30 days; attempts/results/shares 12 months from finalization; application evidence 90 days after final decision; security/access logs 1 year; backups roll off within 35 days. Implement deletion/anonymization against restrictive FKs and immutable content; propagate deletion to backups and replay deletion records after restore. | Do not run cleanup or change backups until a separate implementation plan and recovery evidence are reviewed. Legal holds/applicable law require documented exceptions. |
+| Requests and privacy contact | There is no assessment-correction/accommodation request model. | No score-correction/extra-time request workflow in the pilot. Separately publish a verified privacy/data-rights contact and identify the responsible operator before real-candidate use; do not invent contact details. | Do not claim specialized assessment requests are monitored. Preserve a path for personal-data questions, correction/erasure requests, and grievances. |
+| Reviewed question bank and reviewer | Seeded questions are synthetic. `AssessmentVersion` has publication state/time but no external validation, content reviewer, or review-evidence fields. | Before real candidates: select a bank/version and independent subject-matter reviewer; record blueprint/coverage, correctness, accessibility/bias review, scoring rationale, pilot evidence and limitations. Make no psychometric-validation claims without evidence. | Do not label seeded content reviewed/validated or create a validity badge. No real-candidate assessment based on demo questions. |
+
+## Cross-cutting constraints
+
+- Do not edit the applied initial migration. Approved schema changes require additive migrations, existing-data analysis, and recovery notes.
+- Keep authorization and Prisma access in feature services. Preserve transactions and uniqueness/row-lock guarantees for attempt mutations and result creation.
+- Audit decisions without placing answer keys, raw answers, private references, accommodation reasons, or unnecessary personal data in broadly visible audit detail.
+- The owner-approved local-only GitHub OAuth deferral in [ADR 0013](decisions/0013-local-identity-acceptance-and-employer-access.md) is a separate P1-05 acceptance deferral; it does not decide these policies.
+- Phase 2 development authorization does not adopt P1-06 proposals or remove the real-pilot/Phase 1 exit gates.
+- India DPDP primary sources are linked in ADR 0029. Recheck effective dates and applicability before a live pilot; this map is not legal advice.
+
+## Sources inspected
+
+- `docs/pilot-policy-register.md` and `AGENT_ROADMAP.md` P1-06 requirements.
+- `prisma/schema.prisma`, `prisma/invariants.sql`, and `prisma/migrations/202611240001_initial/migration.sql` (source inspection only; no migration edits).
+- `src/features/assessments/service.ts`, `src/features/administration/service.ts`, and `src/features/results/service.ts`.
+- `interview-platform-codex-prompt.md` product, access, scoring, and pilot requirements.

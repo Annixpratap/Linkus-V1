@@ -1,9 +1,11 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import GitHub from "next-auth/providers/github";
-import { db } from "@/lib/db";
+import { localDemoIdentity } from "@/features/identity/authentication";
+import { clerkKeysPresent } from "@/lib/clerk-config";
 export const demoEnabled =
-  process.env.NODE_ENV !== "production" && process.env.DEMO_AUTH === "true";
+  process.env.NODE_ENV !== "production" &&
+  process.env.DEMO_AUTH === "true" &&
+  !clerkKeysPresent;
 const demoEmails = [
   "candidate@demo.local",
   "other@demo.local",
@@ -25,29 +27,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 !demoEmails.includes(credentials.email)
               )
                 return null;
-              return db.user.findFirst({
-                where: { email: credentials.email, active: true },
-              });
+              return localDemoIdentity(credentials.email);
             },
           }),
         ]
       : []),
-    ...(process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET
-      ? [GitHub]
-      : []),
   ],
   callbacks: {
-    async signIn({ user, account }) {
-      if (account?.provider === "credentials") return demoEnabled;
-      if (!user.email || user.email.endsWith(".local")) return false;
-      return !!(await db.user.findFirst({
-        where: { email: user.email, active: true },
-      }));
+    async signIn({ account }) {
+      return demoEnabled && account?.provider === "credentials";
     },
-    async jwt({ token, user }) {
-      if (user?.email)
-        token.sub = (await db.user.findUnique({ where: { email: user.email } }))
-          ?.id;
+    async jwt({ token, user, account }) {
+      if (account?.provider === "credentials" && demoEnabled && user?.id) {
+        token.sub = user.id;
+      }
       return token;
     },
     session({ session, token }) {

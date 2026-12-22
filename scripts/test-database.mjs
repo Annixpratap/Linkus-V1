@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { randomBytes } from "node:crypto";
 import { Client } from "pg";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -31,9 +32,13 @@ base.pathname = `/${database}`;
 const env = {
   ...process.env,
   DATABASE_URL: base.toString(),
+  AUTH_SECRET: randomBytes(32).toString("hex"),
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "",
+  CLERK_SECRET_KEY: "",
   DEMO_AUTH: "true",
+  LINKUS_PRACTICE_MODEL: process.env.LINKUS_SEMANTIC_TEST==="1" && mode==="browser" ? "local-minilm" : "",
   NODE_ENV: "test",
-  AUTH_URL: mode === "browser" ? "http://localhost:3100" : process.env.AUTH_URL,
+  AUTH_URL: mode === "browser" ? "http://127.0.0.1:3100" : process.env.AUTH_URL,
 };
 const cli = (pkg, file) =>
   path.join(path.dirname(require.resolve(`${pkg}/package.json`)), file);
@@ -59,5 +64,5 @@ await run(
   mode === "unit"
     ? cli("vitest", "vitest.mjs")
     : cli("@playwright/test", "cli.js"),
-  mode === "unit" ? ["run"] : ["test"],
+  mode === "unit" ? ["run"] : ["test", ...process.argv.slice(3)],
 );

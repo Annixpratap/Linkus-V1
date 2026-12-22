@@ -1,0 +1,32 @@
+.picker {
+  margin: 0 0 1.5rem;
+  scroll-margin-block-start: 5rem;
+}
+
+.tracks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tracks li {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  border-top: 1px solid var(--line);
+  padding-block: 0.875rem;
+  gap: 1rem;
+  align-items: baseline;
+  line-height: 1.45;
+}
+
+.tracks a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 760px) {
+  .tracks li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+}

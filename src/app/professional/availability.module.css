@@ -1,0 +1,43 @@
+.slots {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 16px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+
+.slot p,
+.slot form {
+  margin: 0;
+}
+
+.slotText {
+  overflow-wrap: anywhere;
+}
+
+.slotState {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.more {
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .slot {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .slot form {
+    grid-column: 1 / -1;
+  }
+}

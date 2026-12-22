@@ -1,0 +1,135 @@
+.panel {
+  min-width: 0;
+}
+
+.panel h2 {
+  margin-bottom: 8px;
+}
+
+.groupHeading {
+  margin: 24px 0 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.session {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+
+.line p {
+  margin: 0;
+}
+
+.who {
+  overflow-wrap: anywhere;
+}
+
+.state {
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.when {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.attention {
+  color: var(--warning);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.actions form {
+  margin: 0;
+}
+
+.actions p {
+  margin: 0;
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.picker {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.picker select {
+  width: 100%;
+  min-width: 0;
+}
+
+.manage {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.manage > summary {
+  justify-content: flex-start;
+  font-size: 0.875rem;
+  color: var(--brand);
+}
+
+.manageBody {
+  border-left: 2px solid var(--line-strong);
+  padding-left: 12px;
+}
+
+.manageBody > * + * {
+  margin-top: 12px;
+}
+
+.manageBody p {
+  margin-bottom: 0;
+}
+
+.more {
+  margin-top: 16px;
+}
+
+.empty {
+  margin: 12px 0 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

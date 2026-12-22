@@ -6,3 +6,5 @@ onlyBuiltDependencies:
   - sharp
   - "@tailwindcss/oxide"
   - "@embedded-postgres/windows-x64"
+overrides:
+  "@prisma/config@7.10.1>effect": 3.22.1

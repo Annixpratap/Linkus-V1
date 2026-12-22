@@ -1,179 +1,586 @@
 generator client {
   provider = "prisma-client-js"
 }
+
+model InterviewRecordingConsent {
+  id String @id @default(cuid())
+  sessionId String
+  participantId String
+  interviewerId String
+  policyVersion String
+  accepted Boolean
+  decidedAt DateTime @default(now()) @db.Timestamptz(3)
+  session InterviewSession @relation(fields: [sessionId], references: [id])
+  participant User @relation("RecordingConsentParticipant", fields: [participantId], references: [id])
+  interviewer User @relation("RecordingConsentInterviewer", fields: [interviewerId], references: [id])
+  @@index([sessionId, participantId, decidedAt])
+}
+
+model InterviewRecordingJob {
+  id String @id @default(cuid())
+  sessionId String
+  generation Int
+  operation String
+  status String @default("PENDING")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  session InterviewSession @relation(fields: [sessionId], references: [id])
+  @@unique([sessionId, generation, operation])
+  @@index([status, createdAt])
+}
+
 datasource db {
   provider = "postgresql"
 }
+
 model User {
-  id String @id @default(cuid())
-  email String @unique
-  name String
-  active Boolean @default(true)
-  createdAt DateTime @default(now())
-  roles UserRole[]
-  profile CandidateProfile?
-  memberships OrganizationMembership[]
-  applications InterviewerApplication[]
-  attempts Attempt[]
-  audits AuditEvent[]
+  practiceBudget PracticeBudget?
+  practiceSessions PracticeSession[]
+  recordingConsentDecisions InterviewRecordingConsent[] @relation("RecordingConsentParticipant")
+  recordingInterviewerConsents InterviewRecordingConsent[] @relation("RecordingConsentInterviewer")
+  id                             String                       @id @default(cuid())
+  email                          String                       @unique
+  githubId                       String?                      @unique
+  clerkUserId                    String?                      @unique
+  name                           String
+  active                         Boolean                      @default(true)
+  createdAt                      DateTime                     @default(now())
+  roles                          UserRole[]
+  profile                        CandidateProfile?
+  memberships                    OrganizationMembership[]
+  applications                   InterviewerApplication[]
+  attempts                       Attempt[]
+  audits                         AuditEvent[]
+  candidateSessions              InterviewSession[]           @relation("CandidateInterviewSessions")
+  interviewerSessions            InterviewSession[]           @relation("InterviewerInterviewSessions")
+  availabilities                 InterviewAvailability[]
+  interviewNotifications         InterviewNotification[]
+  createdInterviewRubrics        InterviewRubric[]            @relation("InterviewRubricCreators")
+  interviewEvaluations           InterviewEvaluation[]        @relation("InterviewEvaluators")
+  declaredInterviewConflicts     InterviewConflict[]          @relation("InterviewConflictDeclarer")
+  reviewedInterviewConflicts     InterviewConflict[]          @relation("InterviewConflictReviewer")
+  correctedInterviewEvaluations  InterviewEvaluation[]        @relation("InterviewEvaluationCorrector")
+  interviewEvaluationShares      InterviewEvaluationShare[]   @relation("InterviewEvaluationSharer")
+  ownedInterviewEvaluationShares InterviewEvaluationShare[]   @relation("InterviewEvaluationShareOwner")
+  createdCalibrationCases        InterviewCalibrationCase[]   @relation("CalibrationCaseCreator")
+  calibrationReviews             InterviewCalibrationReview[]
+  privacyRequests                 PrivacyRequest[]
 }
+
 model UserRole {
   userId String
-  role String
-  user User @relation(fields: [userId], references: [id])
+  role   String
+  user   User   @relation(fields: [userId], references: [id])
+
   @@id([userId, role])
 }
+
 model CandidateProfile {
-  userId String @id
-  displayName String
-  user User @relation(fields: [userId], references: [id])
+  userId           String             @id
+  displayName      String
+  headline         String?
+  summary          String?
+  institution      String?
+  degree           String?
+  graduationYear   Int?
+  portfolioUrl     String?
+  githubUrl        String?
+  resumeStorageKey String?            @unique
+  resumeFileName   String?
+  resumeSizeBytes  Int?
+  resumeUploadedAt DateTime?          @db.Timestamptz(3)
+  user             User               @relation(fields: [userId], references: [id])
+  projects         CandidateProject[]
 }
+
+model CandidateProject {
+  id          String           @id @default(cuid())
+  profileId   String
+  title       String
+  description String
+  projectUrl  String?
+  position    Int
+  profile     CandidateProfile @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+
+  @@unique([profileId, position])
+  @@index([profileId, position])
+}
+
 model Organization {
-  id String @id @default(cuid())
-  name String @unique
-  active Boolean @default(true)
-  memberships OrganizationMembership[]
-  shares ResultShare[]
+  id              String                     @id @default(cuid())
+  name            String                     @unique
+  active          Boolean                    @default(true)
+  memberships     OrganizationMembership[]
+  shares          ResultShare[]
+  interviewShares InterviewEvaluationShare[]
 }
+
 model OrganizationMembership {
-  userId String
+  userId         String
   organizationId String
-  active Boolean @default(true)
-  user User @relation(fields: [userId], references: [id])
-  organization Organization @relation(fields: [organizationId], references: [id])
+  active         Boolean      @default(true)
+  user           User         @relation(fields: [userId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
   @@id([userId, organizationId])
   @@index([organizationId, active])
 }
+
 model Domain {
-  id String @id @default(cuid())
-  name String @unique
-  description String
-  topics SyllabusTopic[]
-  assessments Assessment[]
-  applications InterviewerApplication[]
+  id                String                   @id @default(cuid())
+  name              String                   @unique
+  description       String
+  topics            SyllabusTopic[]
+  assessments       Assessment[]
+  applications      InterviewerApplication[]
+  interviewSessions InterviewSession[]
+  availabilities    InterviewAvailability[]
+  interviewRubrics  InterviewRubric[]
 }
+
 model SyllabusTopic {
-  id String @id @default(cuid())
-  domainId String
-  title String
+  id          String @id @default(cuid())
+  domainId    String
+  title       String
   description String
-  domain Domain @relation(fields: [domainId], references: [id])
+  domain      Domain @relation(fields: [domainId], references: [id])
+
   @@index([domainId])
 }
+
+model PracticeBudget {
+  userId String @id
+  day DateTime @db.Date
+  used Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PracticeSession {
+  id            String         @id @default(cuid())
+  userId        String
+  topicId       String
+  startedAt     DateTime       @default(now())
+  completedAt   DateTime?
+  expiresAt     DateTime
+  coveredPoints Int?
+  totalPoints   Int
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns         PracticeTurn[]
+
+  @@index([userId, startedAt])
+}
+
+model PracticeTurn {
+  sessionId   String
+  position    Int
+  question    String
+  answer      String
+  observation String
+  next        String
+  session     PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, position])
+}
+
 model Assessment {
-  id String @id @default(cuid())
+  id       String              @id @default(cuid())
   domainId String
-  title String
-  level String @default("Beginner")
-  domain Domain @relation(fields: [domainId], references: [id])
+  title    String
+  level    String              @default("Beginner")
+  domain   Domain              @relation(fields: [domainId], references: [id])
   versions AssessmentVersion[]
+
   @@index([domainId])
 }
+
 model AssessmentVersion {
-  id String @id @default(cuid())
-  assessmentId String
-  number Int
-  status String @default("DRAFT")
-  timeLimitMinutes Int @default(20)
-  publishedAt DateTime?
-  assessment Assessment @relation(fields: [assessmentId], references: [id])
-  questions Question[]
-  attempts Attempt[]
+  id               String     @id @default(cuid())
+  assessmentId     String
+  number           Int
+  status           String     @default("DRAFT")
+  timeLimitMinutes Int        @default(20)
+  publishedAt      DateTime?
+  assessment       Assessment @relation(fields: [assessmentId], references: [id])
+  questions        Question[]
+  attempts         Attempt[]
+
   @@unique([assessmentId, number])
 }
+
 model Question {
-  id String @id @default(cuid())
+  id        String            @id @default(cuid())
   versionId String
-  position Int
-  text String
-  topic String
-  points Int @default(1)
-  version AssessmentVersion @relation(fields: [versionId], references: [id])
-  options Option[]
-  answers AttemptAnswer[]
+  position  Int
+  text      String
+  topic     String
+  points    Int               @default(1)
+  version   AssessmentVersion @relation(fields: [versionId], references: [id])
+  options   Option[]
+  answers   AttemptAnswer[]
+
   @@unique([versionId, position])
 }
+
 model Option {
-  id String @id @default(cuid())
+  id         String          @id @default(cuid())
   questionId String
-  position Int
-  text String
-  correct Boolean @default(false)
-  question Question @relation(fields: [questionId], references: [id])
-  answers AttemptAnswer[]
+  position   Int
+  text       String
+  correct    Boolean         @default(false)
+  question   Question        @relation(fields: [questionId], references: [id])
+  answers    AttemptAnswer[]
+
   @@unique([questionId, position])
 }
+
 model Attempt {
-  id String @id @default(cuid())
-  userId String
-  versionId String
-  startedAt DateTime @default(now())
-  deadline DateTime
+  id          String            @id @default(cuid())
+  userId      String
+  versionId   String
+  startedAt   DateTime          @default(now())
+  deadline    DateTime
   submittedAt DateTime?
-  user User @relation(fields: [userId], references: [id])
-  version AssessmentVersion @relation(fields: [versionId], references: [id])
-  answers AttemptAnswer[]
-  result Result?
+  user        User              @relation(fields: [userId], references: [id])
+  version     AssessmentVersion @relation(fields: [versionId], references: [id])
+  answers     AttemptAnswer[]
+  result      Result?
+
   @@unique([userId, versionId])
   @@index([versionId])
 }
+
 model AttemptAnswer {
-  attemptId String
+  attemptId  String
   questionId String
-  optionId String
-  attempt Attempt @relation(fields: [attemptId], references: [id])
-  question Question @relation(fields: [questionId], references: [id])
-  option Option @relation(fields: [optionId], references: [id])
+  optionId   String
+  attempt    Attempt  @relation(fields: [attemptId], references: [id])
+  question   Question @relation(fields: [questionId], references: [id])
+  option     Option   @relation(fields: [optionId], references: [id])
+
   @@id([attemptId, questionId])
   @@index([questionId])
   @@index([optionId])
 }
+
 model Result {
-  id String @id @default(cuid())
-  attemptId String @unique
-  points Int
-  maxPoints Int
-  percentage Float
-  breakdown Json
-  published Boolean @default(true)
-  createdAt DateTime @default(now())
-  attempt Attempt @relation(fields: [attemptId], references: [id])
-  shares ResultShare[]
+  id               String        @id @default(cuid())
+  attemptId        String        @unique
+  points           Int
+  maxPoints        Int
+  percentage       Float
+  breakdown        Json
+  published        Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  sharingExpiresAt DateTime
+  attempt          Attempt       @relation(fields: [attemptId], references: [id])
+  shares           ResultShare[]
+
+  @@index([sharingExpiresAt])
 }
+
 model ResultShare {
-  resultId String
+  grantId        String @unique @default(uuid())
+  shortlistedAt  DateTime?
+  reviewStartedAt DateTime?
+  contactStatus  String @default("NONE")
+  resultId       String
   organizationId String
-  displayName String
-  grantedAt DateTime @default(now())
-  revokedAt DateTime?
-  result Result @relation(fields: [resultId], references: [id])
-  organization Organization @relation(fields: [organizationId], references: [id])
+  displayName    String
+  grantedAt      DateTime     @default(now())
+  revokedAt      DateTime?
+  result         Result       @relation(fields: [resultId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
   @@id([resultId, organizationId])
   @@index([organizationId, revokedAt])
 }
+
 model InterviewerApplication {
-  id String @id @default(cuid())
-  userId String
-  domainId String
-  years Int
+  id         String   @id @default(cuid())
+  userId     String
+  domainId   String
+  years      Int
   profileUrl String
   references String
-  status String @default("PENDING")
-  reason String?
-  createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
-  domain Domain @relation(fields: [domainId], references: [id])
+  status     String   @default("PENDING")
+  reason     String?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+  domain     Domain   @relation(fields: [domainId], references: [id])
+
   @@unique([userId, domainId])
   @@index([domainId, status])
 }
+
+model InterviewSession {
+  id              String                  @id @default(cuid())
+  candidateId     String
+  interviewerId   String
+  domainId        String
+  startsAt        DateTime                @db.Timestamptz(3)
+  endsAt          DateTime                @db.Timestamptz(3)
+  durationMinutes Int                     @default(60)
+  rescheduleCount Int                     @default(0)
+  status          String                  @default("SCHEDULED")
+  noShowOutcome   String?
+  meetingUrl      String?
+  availabilityId  String?                 @unique
+  createdAt       DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                @updatedAt @db.Timestamptz(3)
+  candidate       User                    @relation("CandidateInterviewSessions", fields: [candidateId], references: [id])
+  interviewer     User                    @relation("InterviewerInterviewSessions", fields: [interviewerId], references: [id])
+  domain          Domain                  @relation(fields: [domainId], references: [id])
+  availability    InterviewAvailability?  @relation(fields: [availabilityId], references: [id])
+  notifications   InterviewNotification[]
+  evaluations     InterviewEvaluation[]
+  conflicts       InterviewConflict[]
+  recordingConsents InterviewRecordingConsent[]
+  recordingJobs InterviewRecordingJob[]
+
+  @@index([candidateId, status, startsAt])
+  @@index([interviewerId, status, startsAt])
+  @@index([domainId, startsAt])
+}
+
+model InterviewAvailability {
+  id            String            @id @default(cuid())
+  interviewerId String
+  domainId      String
+  startsAt      DateTime          @db.Timestamptz(3)
+  endsAt        DateTime          @db.Timestamptz(3)
+  timeZone      String
+  status        String            @default("OPEN")
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @db.Timestamptz(3)
+  interviewer   User              @relation(fields: [interviewerId], references: [id])
+  domain        Domain            @relation(fields: [domainId], references: [id])
+  session       InterviewSession?
+
+  @@index([interviewerId, status, startsAt, endsAt])
+  @@index([domainId, status, startsAt])
+}
+
+model InterviewNotification {
+  id                String           @id @default(cuid())
+  sessionId         String
+  recipientId       String
+  eventType         String
+  idempotencyKey    String           @unique
+  payload           Json
+  status            String           @default("PENDING")
+  attempts          Int              @default(0)
+  nextAttemptAt     DateTime         @default(now()) @db.Timestamptz(3)
+  leaseUntil        DateTime?        @db.Timestamptz(3)
+  claimToken        String?
+  deliveredAt       DateTime?        @db.Timestamptz(3)
+  providerMessageId String?
+  failureCode       String?
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(3)
+  session           InterviewSession @relation(fields: [sessionId], references: [id])
+  recipient         User             @relation(fields: [recipientId], references: [id])
+
+  @@index([status, nextAttemptAt, createdAt])
+}
+
+model InterviewRubric {
+  id          String                   @id @default(cuid())
+  domainId    String
+  title       String
+  createdById String
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+  domain      Domain                   @relation(fields: [domainId], references: [id])
+  createdBy   User                     @relation("InterviewRubricCreators", fields: [createdById], references: [id])
+  versions    InterviewRubricVersion[]
+
+  @@unique([domainId, title])
+}
+
+model InterviewRubricVersion {
+  id               String                     @id @default(cuid())
+  rubricId         String
+  number           Int
+  status           String                     @default("DRAFT")
+  publishedAt      DateTime?
+  createdAt        DateTime                   @default(now())
+  rubric           InterviewRubric            @relation(fields: [rubricId], references: [id])
+  criteria         InterviewRubricCriterion[]
+  evaluations      InterviewEvaluation[]
+  calibrationCases InterviewCalibrationCase[]
+
+  @@unique([rubricId, number])
+}
+
+model InterviewRubricCriterion {
+  id                 String                       @id @default(cuid())
+  versionId          String
+  position           Int
+  title              String
+  description        String
+  weight             Int
+  anchor0            String
+  anchor1            String
+  anchor2            String
+  anchor3            String
+  anchor4            String
+  version            InterviewRubricVersion       @relation(fields: [versionId], references: [id])
+  ratings            InterviewEvaluationRating[]
+  calibrationRatings InterviewCalibrationRating[]
+
+  @@unique([versionId, position])
+  @@unique([id, versionId])
+}
+
+model InterviewEvaluation {
+  id                   String                      @id @default(cuid())
+  sessionId            String
+  rubricVersionId      String
+  evaluatorId          String
+  revision             Int                         @default(1)
+  correctsEvaluationId String?
+  correctedById        String?
+  correctionReason     String?
+  status               String                      @default("DRAFT")
+  score                Decimal?                    @db.Decimal(5, 2)
+  submittedAt          DateTime?
+  publishedAt          DateTime?
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+  session              InterviewSession            @relation(fields: [sessionId], references: [id])
+  rubricVersion        InterviewRubricVersion      @relation(fields: [rubricVersionId], references: [id])
+  evaluator            User                        @relation("InterviewEvaluators", fields: [evaluatorId], references: [id])
+  ratings              InterviewEvaluationRating[]
+  shares               InterviewEvaluationShare[]
+  corrections          InterviewEvaluation[]       @relation("EvaluationCorrections")
+  correctsEvaluation   InterviewEvaluation?        @relation("EvaluationCorrections", fields: [correctsEvaluationId], references: [id])
+  correctedBy          User?                       @relation("InterviewEvaluationCorrector", fields: [correctedById], references: [id])
+
+  @@unique([sessionId, rubricVersionId, revision])
+  @@unique([id, rubricVersionId])
+  @@index([sessionId, status, revision])
+}
+
+model InterviewEvaluationRating {
+  evaluationId    String
+  rubricVersionId String
+  criterionId     String
+  rating          Int
+  observation     String?
+  evaluation      InterviewEvaluation      @relation(fields: [evaluationId, rubricVersionId], references: [id, rubricVersionId])
+  criterion       InterviewRubricCriterion @relation(fields: [criterionId, rubricVersionId], references: [id, versionId])
+
+  @@id([evaluationId, criterionId])
+}
+
 model AuditEvent {
-  id String @id @default(cuid())
-  actorId String
-  action String
-  targetId String
-  detail String
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  targetId  String
+  detail    String
   createdAt DateTime @default(now())
-  actor User @relation(fields: [actorId], references: [id])
+  actor     User     @relation(fields: [actorId], references: [id])
+
   @@index([actorId])
   @@index([createdAt])
+  @@index([targetId, action])
+}
+
+model PrivacyRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  status    String   @default("OPEN")
+  details   String?  @db.VarChar(1000)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model InterviewConflict {
+  id           String           @id @default(cuid())
+  sessionId    String
+  declarerId   String
+  explanation  String
+  status       String           @default("OPEN")
+  blocking     Boolean          @default(true)
+  reviewedById String?
+  reviewNote   String?
+  createdAt    DateTime         @default(now())
+  reviewedAt   DateTime?
+  session      InterviewSession @relation(fields: [sessionId], references: [id])
+  declarer     User             @relation("InterviewConflictDeclarer", fields: [declarerId], references: [id])
+  reviewer     User?            @relation("InterviewConflictReviewer", fields: [reviewedById], references: [id])
+
+  @@index([sessionId, status])
+  @@index([status, createdAt])
+}
+
+model InterviewEvaluationShare {
+  listedAt DateTime?
+  listingHeadline String?
+  listingProject String?
+  listingQuote String?
+  listingQuizGrants String[] @default([])
+  listingTranscript Json?
+  shortlistedAt  DateTime?
+  reviewStartedAt DateTime?
+  contactStatus  String @default("NONE")
+  id             String              @id @default(cuid())
+  evaluationId   String
+  organizationId String
+  candidateId    String
+  grantedById    String
+  displayName    String
+  createdAt      DateTime            @default(now())
+  revokedAt      DateTime?
+  evaluation     InterviewEvaluation @relation(fields: [evaluationId], references: [id])
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  owner          User                @relation("InterviewEvaluationShareOwner", fields: [candidateId], references: [id])
+  grantedBy      User                @relation("InterviewEvaluationSharer", fields: [grantedById], references: [id])
+
+  @@index([organizationId, revokedAt, createdAt])
+  @@index([evaluationId, organizationId, revokedAt])
+}
+
+model InterviewCalibrationCase {
+  id              String                       @id @default(cuid())
+  rubricVersionId String
+  createdById     String
+  title           String
+  scenario        String
+  active          Boolean                      @default(true)
+  createdAt       DateTime                     @default(now())
+  rubricVersion   InterviewRubricVersion       @relation(fields: [rubricVersionId], references: [id])
+  createdBy       User                         @relation("CalibrationCaseCreator", fields: [createdById], references: [id])
+  reviews         InterviewCalibrationReview[]
+
+  @@index([rubricVersionId, active, createdAt])
+}
+
+model InterviewCalibrationReview {
+  id              String                       @id @default(cuid())
+  caseId          String
+  reviewerId      String
+  status          String                       @default("DRAFT")
+  submittedAt     DateTime?
+  calibrationCase InterviewCalibrationCase     @relation(fields: [caseId], references: [id])
+  reviewer        User                         @relation(fields: [reviewerId], references: [id])
+  ratings         InterviewCalibrationRating[]
+
+  @@unique([caseId, reviewerId])
+  @@index([caseId, submittedAt])
+}
+
+model InterviewCalibrationRating {
+  reviewId    String
+  criterionId String
+  rating      Int
+  review      InterviewCalibrationReview @relation(fields: [reviewId], references: [id])
+  criterion   InterviewRubricCriterion   @relation(fields: [criterionId], references: [id])
+
+  @@id([reviewId, criterionId])
 }
