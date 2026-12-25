@@ -35,7 +35,7 @@ export default async function Practice({
       </p>
       {topic ? (
         <div className="split">
-          <div>
+          <div className="card">
             <details key={"picker-" + topic.id} className={styles.picker}>
               <summary>
                 Change scenario · {topic.domain.name} / {topic.title}
@@ -74,7 +74,7 @@ export default async function Practice({
               question={topic.question}
             />
           </div>
-          <aside>
+          <aside className="card">
             <h2>Project interview</h2>
             <p>
               Practice four questions about a project you built and review your

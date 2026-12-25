@@ -48,6 +48,7 @@ model User {
   profile                        CandidateProfile?
   memberships                    OrganizationMembership[]
   applications                   InterviewerApplication[]
+  applicationRecusals            ApplicationRecusal[]
   attempts                       Attempt[]
   audits                         AuditEvent[]
   candidateSessions              InterviewSession[]           @relation("CandidateInterviewSessions")
@@ -306,9 +307,21 @@ model InterviewerApplication {
   createdAt  DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id])
   domain     Domain   @relation(fields: [domainId], references: [id])
+  recusals   ApplicationRecusal[]
 
   @@unique([userId, domainId])
   @@index([domainId, status])
+}
+
+model ApplicationRecusal {
+  applicationId String
+  reviewerId    String
+  reason        String
+  createdAt     DateTime               @default(now())
+  application   InterviewerApplication @relation(fields: [applicationId], references: [id])
+  reviewer      User                   @relation(fields: [reviewerId], references: [id])
+
+  @@id([applicationId, reviewerId])
 }
 
 model InterviewSession {

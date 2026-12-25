@@ -51,6 +51,7 @@ import {
   createDraft,
   editDraftQuestion,
   publishVersion,
+  recuseFromApplication,
   reviewApplication,
   saveTopic,
   provisionEmployer,
@@ -611,6 +612,14 @@ export async function review(_state: PreviousState, form: FormData) {
         ? `Application ${str(form, "status").toLowerCase()}.`
         : result.message,
   };
+}
+
+export async function recuse(_state: PreviousState, form: FormData) {
+  const result = await runAuthenticatedAction("recuse", (userId) =>
+    recuseFromApplication(userId, str(form, "id"), str(form, "reason")),
+  );
+  if (result.kind === "success") revalidatePath("/admin");
+  return result;
 }
 
 export async function topic(_state: PreviousState, form: FormData) {

@@ -40,6 +40,19 @@ export default function Quiz({ attempt }: { attempt: Attempt }) {
   const started = useRef(0);
   const expiring = useRef(false);
   const submissionReview = useRef<HTMLDialogElement>(null);
+  const refocus = useRef<HTMLInputElement | null>(null);
+
+  // Runs after React has re-enabled the questions, so the control can take focus.
+  // Focus the candidate moved elsewhere during the save is left alone.
+  useEffect(() => {
+    if (busy) return;
+    const control = refocus.current;
+    refocus.current = null;
+    if (control?.isConnected && document.activeElement === document.body &&
+        !control.matches(":disabled")) {
+      control.focus();
+    }
+  }, [busy]);
 
   useEffect(() => {
     started.current = performance.now();
@@ -93,7 +106,8 @@ export default function Quiz({ attempt }: { attempt: Attempt }) {
     answer?: Answer,
     answerControl?: HTMLInputElement,
   ) {
-    const restoreFocus = answerControl === document.activeElement;
+    refocus.current =
+      answerControl && answerControl === document.activeElement ? answerControl : null;
     const previous = answers;
     if (answer)
       setAnswers((prev) => ({ ...prev, [answer.questionId]: answer.optionId }));
@@ -126,16 +140,6 @@ export default function Quiz({ attempt }: { attempt: Attempt }) {
       setMessage("Unconfirmed. Reload to check.");
     } finally {
       setBusy(false);
-      if (restoreFocus && answerControl?.isConnected) {
-        requestAnimationFrame(() => {
-          if (
-            document.activeElement === document.body &&
-            !answerControl.matches(":disabled")
-          ) {
-            answerControl.focus();
-          }
-        });
-      }
     }
   }
 

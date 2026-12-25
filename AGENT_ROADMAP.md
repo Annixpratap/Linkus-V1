@@ -1,6 +1,6 @@
 # Linkus — execution roadmap and product standards
 
-Updated: 2026-12-22 (Asia/Calcutta)
+Updated: 2026-12-25 (Asia/Calcutta)
 Owner: project owner; implementation agents maintain evidence and task status.
 Current work: [local product completion](docs/product-completion.md) in phase order under ADR 0042. Phase 1 exit, real-candidate pilot and deployment gates remain open.
 
@@ -11,6 +11,8 @@ This is the execution plan for future agents. It is not evidence that tasks are 
 User instructions take precedence. Within project records, this roadmap sets current priorities; ADRs explain decisions; the handover records actual outcomes. When a decision changes, add a dated ADR identifying what it supersedes. Do not silently rewrite history or use an old ADR to override newer user design instructions.
 
 ### Next task for the next agent
+
+2026-12-25 UX and P2 at the owner's request. A new [visual system](docs/decisions/0081-modern-visual-system.md) covers the homepage and all role workspaces. Also added: an hourly [practice retention sweep](docs/decisions/0078-practice-retention-sweep.md), [recusal from interviewer applications](docs/decisions/0079-application-review-recusal.md) and [dependency patches](docs/decisions/0080-december-dependency-advisories.md). Fixed the quiz focus race behind the intermittent publishing test. Lint, typecheck, production build and 45/45 unit and integration tests passed. The final browser run had 16 passed and 2 skipped; the skipped interview room tests need the media worker, so the room has not been checked in the new design. The log had one hydration warning, caused by a test opening disclosures before hydration. Ten routes had no horizontal overflow at 390, 768 and 1440px. 200% zoom was not checked. Production builds on Windows must start from `D:\Linkus` with an uppercase drive letter. Next: owner visual acceptance, then the room tests with the media worker. Clerk live sign-in, the privacy contact, hosting, backups, question review and real-candidate use still need owner decisions.
 
 2026-12-22 P2 [rescheduling controls](docs/decisions/0077-reschedule-picker.md) now share formatted slot choices by domain and mount the form on demand. Next, address the outstanding private-practice retention sweep under ADR 0074. Keep real-candidate data and deployment out of scope.
 
@@ -117,7 +119,7 @@ Linkus lets candidates study a defined syllabus, complete a structured assessmen
 | Area | Source | Current condition |
 | --- | --- | --- |
 | Public homepage | `src/app/page.tsx` | Candidate journey and illustrative interview brief; owner visual acceptance remains open |
-| Shared shell/style | `src/app/layout.tsx`, `src/app/globals.css` | Editorial tokens exist, but legacy styling and later overrides coexist |
+| Shared shell/style | `src/app/layout.tsx`, `src/app/globals.css` | Shared tokens and components under ADR 0081; decorative marks in `src/app/marks.tsx` |
 | Authentication | `src/auth.ts`, `src/proxy.ts`, `src/lib/session.ts` | Clerk email/password, Google or GitHub sessions with explicit Clerk ID or numeric GitHub ID binding; Auth.js local demo guard; live sign-in not verified |
 | Identity/organizations | `src/features/identity/service.ts`, administration service | Server roles and membership checks; production provisioning needs completion |
 | Catalog | `src/features/catalog/service.ts`, `src/app/candidate/catalog-explorer.tsx` | Server data with client filters; bounded selectors |
@@ -143,32 +145,30 @@ The handover records prior successful checks. Those results belong to the revisi
 
 ### Direction
 
-The 2026-12-12 design revision in [ADR 0041](docs/decisions/0041-candidate-design-and-ratings.md) replaces the previous green hero. Use the shared cobalt palette, locally served fonts and purposeful illustrations. Visual acceptance and rating calibration remain open.
+[ADR 0081](docs/decisions/0081-modern-visual-system.md) replaces the editorial look at the owner's request on 2026-12-25. Owner visual acceptance remains open. Rating rules stay in [ADR 0041](docs/decisions/0041-candidate-design-and-ratings.md).
 
-Build a restrained editorial product: clear information hierarchy, deliberate alignment, readable copy, and functional controls. “Professional” means the user understands the next action and the state of their work. It does not mean adding cards, badges, percentages or decorative dashboards.
+Build a modern, engaging product with clear hierarchy, readable copy and an obvious next action. Use color, avatars, track icons and bars to help people scan real data. Never invent a number to fill a panel.
 
 | Token | Value/rule |
 | --- | --- |
-| Page | `#F9FAFC` |
-| Surface | `#EDF1FB` |
-| Primary ink | `#15213D` |
-| Secondary text | `#49556E` |
-| Single accent | `#324CC8` for actions, emphasis and focus |
-| Divider | `rgba(24,24,27,0.08)` to `0.12` |
-| Display type | Newsreader for h1/h2; Georgia fallback |
-| Body/UI | DM Sans; Arial fallback; never Inter or Roboto |
-| Large heading | tracking about `-0.03em`, line-height about `1.05`; responsive scale |
-| Body | 16–18px, line-height about 1.6, prose width no more than 65ch |
-| Radius | 0–4px for containers, inputs and buttons |
-| Section spacing | 96–128px desktop where appropriate, 48–64px mobile |
+| Page | `#F2F4FC` |
+| Card | `#FFFFFF` with a thin border and soft shadow |
+| Surface | `#EAEEFD` |
+| Primary ink | `#111A3D` |
+| Secondary text | `#505B7C` |
+| Brand | `#3548E0` for actions, emphasis and focus |
+| Accent | `#FFD056` for the main action on cobalt panels and small highlights |
+| Type | DM Sans throughout; Arial fallback |
+| Body | about 16px, line-height about 1.6, prose width no more than 65ch |
+| Radius | 8px small, 12px controls, 20px cards; pills for navigation, filters and badges |
 
-Semantic error/warning colors are allowed for actual states, with text labels; they are not decorative accents. Dark report previews may use charcoal `#141416` / `#1E1E22` with appropriate light text. Do not use accent color to decorate every eyebrow, number, bar, icon and logo detail.
+The tokens in `src/app/globals.css` are the source of truth. Use the shared tone classes for avatars, track icons and count tiles. Error and warning colors are for actual states and always carry a text label.
 
 ### Forbidden patterns
 
 - No gradients, ambient glows, floating blobs, fake logos/testimonials/customer counts or invented outcome metrics.
-- No repeated identical three-column icon cards; no nested cards around every paragraph.
-- No centered giant slogan with two pill buttons. Use a left-aligned hero and one dominant action; secondary navigation should be quieter.
+- No feature-tile grids that repeat marketing claims; no nested cards around every paragraph. Cards group real records or controls.
+- No centered giant slogan with two equal buttons. Use a left-aligned hero and one dominant action; secondary navigation should be quieter.
 - No generic “Supercharge”, “Unleash”, “Next-gen”, “Seamless”, “Elevate”, “Revolutionize” claims.
 - No implementation copy such as “Auto-saved to PostgreSQL” in candidate flows. Say “Saved” or explain the user consequence.
 - No global CSS patches added to the bottom to defeat earlier patches. Refactor the relevant rule and remove obsolete declarations after checking their consumers.
@@ -386,4 +386,4 @@ Commit/push only within user authorization, inspect the exact diff first, and re
 
 ## 12. Suggested instruction to give the next agent
 
-> Read AGENTS.md and AGENT_ROADMAP.md, inspect the current diff and HN.md/context.md, then complete only the task named under “Next task for the next agent.” Follow the editorial design contract exactly. Preserve functional flows and existing work. Fix problems at their source, perform proportionate verification, and document actual results and remaining issues. Continue Phase 2 only within the owner's 2026-11-26 local engineering authorization; do not claim real-candidate or pilot acceptance. Finish by naming the next task.
+> Read AGENTS.md and AGENT_ROADMAP.md, inspect the current diff and HN.md/context.md, then complete only the task named under “Next task for the next agent.” Follow the design contract in section 4 exactly. Preserve functional flows and existing work. Fix problems at their source, perform proportionate verification, and document actual results and remaining issues. Continue Phase 2 only within the owner's 2026-11-26 local engineering authorization; do not claim real-candidate or pilot acceptance. Finish by naming the next task.

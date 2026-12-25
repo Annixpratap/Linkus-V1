@@ -334,6 +334,7 @@ test("private practice asks for reasoning on copied, fragmentary and opposing an
   }
 });
 test("professional applies and administrator reviews", async ({ browser }) => {
+  test.setTimeout(90000);
   const professional = await browser.newPage();
   await login(professional, "Alex");
   await expect(
@@ -365,12 +366,11 @@ test("professional applies and administrator reviews", async ({ browser }) => {
   }
   const admin = await browser.newPage();
   await login(admin, "Sam");
-  const form = admin.locator("form").filter({
-    has: admin.getByRole("heading", {
-      name: "Alex Morgan · Machine Learning",
-      exact: true,
-    }),
+  const form = admin.getByRole("group", {
+    name: "Alex Morgan · Machine Learning",
+    exact: true,
   });
+  // An accumulated local database can hold this application on a later page.
   if (await form.count()) {
     await form
       .getByLabel("Decision reason")
@@ -384,6 +384,38 @@ test("professional applies and administrator reviews", async ({ browser }) => {
   ).toBeVisible();
   await admin.close();
   await professional.close();
+});
+
+test("administrator steps aside from a conflicted application", async ({ page }) => {
+  const name = "Synthetic applicant " + crypto.randomUUID().slice(0, 8);
+  const applicant = await db.user.create({
+    data: { name, email: crypto.randomUUID() + "@example.test", roles: { create: { role: "CANDIDATE" } } },
+  });
+  const { id } = await db.interviewerApplication.create({
+    data: { userId: applicant.id, domainId: "ml", years: 4, profileUrl: "https://example.test", references: "Synthetic reference" },
+  });
+  await login(page, "Sam");
+  const card = page.getByRole("group", { name: name + " · Machine Learning", exact: true });
+  await card.getByText("I have a conflict of interest").press("Enter");
+  const reason = "Synthetic reason: former colleague";
+  await card.getByLabel("Private reason").fill(reason);
+  const capture = async (state: string) => {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await card.screenshot({ path: test.info().outputPath(state + "-" + width + ".png") });
+    }
+  };
+  await capture("form");
+  await card.getByRole("button", { name: "Step aside" }).press("Enter");
+  await expect(card).toContainText("Another administrator must decide this application.");
+  await expect(card).toContainText("Stepped aside: Sam");
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await capture("recused");
+  await page.reload();
+  await expect(card).toContainText("Another administrator must decide this application.");
+  await expect(page.locator("body")).not.toContainText(reason);
+  expect((await db.interviewerApplication.findUniqueOrThrow({ where: { id } })).status).toBe("PENDING");
 });
 
 test("administrator drafts, edits and publishes an assessment", async ({

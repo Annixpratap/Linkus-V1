@@ -1,48 +1,64 @@
-﻿import Link from "next/link";
+import type { CSSProperties } from "react";
+import Link from "next/link";
+import { Avatar } from "./marks";
 import ProductScene from "./product-scene";
 import Walkthrough from "./walkthrough";
 import { projectRubric } from "@/features/interviews/project-rubric";
 import { quizBands } from "@/features/assessments/feedback";
 
+const sample = [
+  ["Maya Chen", "Demand forecasting", "91.25"],
+  ["Noah Patel", "Search relevance", "87.50"],
+  ["Ari Shah", "Model monitoring", "82.50"],
+];
+// Bar start and width as CSS values; a background position is relative to the free space.
+const bar = (from: number, width: number) =>
+  ({ "--from": (width < 100 ? (from / (100 - width)) * 100 : 0) + "%", "--w": width + "%" }) as CSSProperties;
+
 export default function Home() {
   return (
     <div className="home">
-      <section className="intro">
+      <section className="intro band">
         <div>
-          <p className="eyebrow">
-            <span aria-hidden="true" />
-            Skills-based hiring
-          </p>
-          <h1>
-            Let your
-            <br />
-            work <em>speak.</em>
-          </h1>
+          <h1>Let your work speak.</h1>
           <p className="intro-copy">
             Show how you solved a real problem in a technical interview.
             Get rated by a professional and let hiring teams find you by skill.
           </p>
-          <Link className="button" href="/workspace">
-            Build your profile <span aria-hidden="true">↗</span>
+          <Link className="button accent" href="/workspace">
+            Build your profile
           </Link>
-          <p className="hiring-link"><Link href="#hiring">Hiring? Explore the leaderboard ↓</Link></p>
+          <p className="hiring-link"><Link href="#hiring">Hiring? See the leaderboard</Link></p>
         </div>
-        <ProductScene />
+        <div className="stage">
+          <ProductScene />
+          <div className="stage-score">
+            <strong>87.5</strong>
+            <span>
+              <b>Project interview</b>
+              Sample score out of 100
+            </span>
+          </div>
+        </div>
       </section>
       <section className="walk" id="hiring">
         <div>
           <p className="eyebrow">For hiring teams</p>
           <h2>See the work behind the score.</h2>
           <p>Choose a domain, open a candidate’s profile and see how they explained a project. Compare interviews scored with the same rubric, then shortlist candidates and ask who’s interested.</p>
-          <Link href="/employer">Find candidates →</Link>
+          <Link className="button" href="/employer">Find candidates</Link>
         </div>
         <div className="example">
           <div className="example-head"><span>Sample leaderboard</span><span>Machine learning</span></div>
           <h3>Project interview · v1</h3>
           <ol className="sample-board">
-            <li><span>01</span><div>Maya Chen<small>Demand forecasting</small></div><strong>91.25</strong></li>
-            <li><span>02</span><div>Noah Patel<small>Search relevance</small></div><strong>87.50</strong></li>
-            <li><span>03</span><div>Ari Shah<small>Model monitoring</small></div><strong>82.50</strong></li>
+            {sample.map(([name, project, score]) => (
+              <li key={name}>
+                <Avatar name={name} />
+                <div>{name}<small>{project}</small></div>
+                <strong>{score}</strong>
+              </li>
+            ))}
           </ol>
           <p className="small">Illustrative profiles · Interview score out of 100</p>
         </div>
@@ -66,7 +82,7 @@ export default function Home() {
           </p>
           <dl>
             {quizBands.map((b, i) => (
-              <div key={b.label}>
+              <div key={b.label} style={bar(b.minimum, (quizBands[i - 1]?.minimum ?? 100) - b.minimum)}>
                 <dt>{b.label}</dt>
                 <dd>
                   {i === 0
@@ -87,7 +103,7 @@ export default function Home() {
           </p>
           <dl>
             {projectRubric.map((c) => (
-              <div key={c.title}>
+              <div key={c.title} style={bar(0, c.weight)}>
                 <dt>{c.title}</dt>
                 <dd>{c.weight}%</dd>
               </div>

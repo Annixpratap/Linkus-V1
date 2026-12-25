@@ -1,7 +1,7 @@
 import { currentUser } from "@/lib/session";
 import { adminDashboard } from "@/features/administration/service";
 import { privacyIntakeAvailable } from "@/features/privacy/service";
-import { review, topic, draft, provision, revokeMember } from "@/app/actions";
+import { recuse, review, topic, draft, provision, revokeMember } from "@/app/actions";
 import Link from "next/link";
 import { ActionForm, ActionSubmit } from "@/app/action-form";
 import { approvedOpenAvailabilityForOperator, pendingNoShowReviews, pendingReassignments } from "@/features/interviews/service";
@@ -133,7 +133,7 @@ export default async function Admin({
           </p>
         )}
         {data.applications.map((a) => (
-          <ActionForm action={review} className="divider" key={a.id}>
+          <div className="divider" role="group" aria-label={`${a.user.name} · ${a.domain.name}`} key={a.id}>
             <div className="row" style={{ marginBottom: 6 }}>
               <h3 style={{ margin: 0 }}>
                 {a.user.name} · {a.domain.name}
@@ -155,20 +155,52 @@ export default async function Admin({
             {a.reason && (
               <p className="small muted">Last reason: {a.reason}</p>
             )}
-            <input type="hidden" name="id" value={a.id} />
-            <label>
-              Decision reason
-              <input name="reason" minLength={5} maxLength={1000} required />
-            </label>
-            <div className="row-start">
-              <ActionSubmit name="status" value="APPROVED" pendingLabel="Saving…">
-                Approve application
-              </ActionSubmit>
-              <ActionSubmit className="secondary" name="status" value="REJECTED" pendingLabel="Saving…">
-                Reject application
-              </ActionSubmit>
-            </div>
-          </ActionForm>
+            {a.recusals.length > 0 && (
+              <p className="small muted">
+                Stepped aside: {a.recusals.map((r) => r.reviewer.name).join(", ")}
+              </p>
+            )}
+            {a.userId === u.id || a.recusals.some((r) => r.reviewerId === u.id) ? (
+              <p className="notice">
+                Another administrator must decide this application.
+              </p>
+            ) : (
+              <>
+                <ActionForm action={review}>
+                  <input type="hidden" name="id" value={a.id} />
+                  <label>
+                    Decision reason
+                    <input name="reason" minLength={5} maxLength={1000} required />
+                  </label>
+                  <div className="row-start">
+                    <ActionSubmit name="status" value="APPROVED" pendingLabel="Saving…">
+                      Approve application
+                    </ActionSubmit>
+                    <ActionSubmit className="secondary" name="status" value="REJECTED" pendingLabel="Saving…">
+                      Reject application
+                    </ActionSubmit>
+                  </div>
+                </ActionForm>
+                <details>
+                  <summary>I have a conflict of interest</summary>
+                  <ActionForm action={recuse}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <p className="small muted">
+                      Use this if you know or work with the applicant. You
+                      cannot undo it, and another administrator will decide.
+                    </p>
+                    <label>
+                      Private reason
+                      <input name="reason" minLength={10} maxLength={1000} required />
+                    </label>
+                    <ActionSubmit className="secondary" pendingLabel="Saving…">
+                      Step aside
+                    </ActionSubmit>
+                  </ActionForm>
+                </details>
+              </>
+            )}
+          </div>
         ))}
       </section>
 

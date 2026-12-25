@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { ReviewTimer } from "./review-timer";
 import Link from "next/link";
 import type { leaderboard } from "@/features/recruiting/discovery";
@@ -7,6 +8,7 @@ import {
   type ContactDates,
 } from "@/features/recruiting/service";
 import { EvidenceControls } from "../evidence-controls";
+import { Avatar } from "../marks";
 import styles from "./employer.module.css";
 
 type Board = Awaited<ReturnType<typeof leaderboard>>;
@@ -113,7 +115,9 @@ export default function Leaderboard({
                   <strong>{item.rank}</strong>
                   <small>of {item.of}</small>
                 </span>
-                <span>
+                <span className={styles.person}>
+                  <Avatar name={item.displayName} />
+                  <span>
                   <span className={styles.name}>{item.displayName}</span>
                   <span className={styles.headline}>
                     {item.listingHeadline}
@@ -122,8 +126,10 @@ export default function Leaderboard({
                     {review.ratings.map((r) => (
                       <span key={r.criterion.id}>
                         {r.criterion.title} <b>{r.rating}</b>
+                        <i aria-hidden="true" style={{ "--share": `${(r.rating / 4) * 100}%` } as CSSProperties} />
                       </span>
                     ))}
+                  </span>
                   </span>
                 </span>
                 <span className={styles.status}>

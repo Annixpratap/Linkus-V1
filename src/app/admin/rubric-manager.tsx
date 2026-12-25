@@ -59,7 +59,7 @@ export default function RubricManager({
               <input name="title" maxLength={100} minLength={2} required />
             </label>
             <label>
-              Criteria JSON ? Project review template (editable)
+              Criteria JSON · Project review template (editable)
               <textarea name="criteria" rows={12} defaultValue={exampleCriteria} required />
             </label>
             <p className="small muted">Each item uses title, description, positive weight, and an `anchors` array with exactly five descriptions.</p>

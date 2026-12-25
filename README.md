@@ -114,7 +114,7 @@ In the admin workspace, open **Reviewer calibration** and expand a synthetic cas
 2. Refresh before submitting to verify saved answers. Submit once; expected score is 70% with topic counts.
 3. Share the result with Northstar Labs. Use a separate browser session for Northstar and open the result URL.
 4. Orbit and Noah should see the same unavailable page for that URL. Revoke the grant as Maya. Northstar’s next request should fail.
-5. Apply as Alex, review as Sam, and return to Alex’s status page. Pending applications grant no interviewing permission.
+5. Apply as Alex, review as Sam, and return to Alex’s status page. Pending applications grant no interviewing permission. An administrator who knows the applicant can choose **I have a conflict of interest** to [step aside for good](docs/decisions/0079-application-review-recusal.md). The demo has one administrator, so stepping aside there leaves the application undecided.
 6. In admin, import a ten-question JSON array matching `prisma/demo-questions.ts`, edit the draft, then publish. Existing attempts stay on their original version.
 
 Automated browser coverage follows these routes. See the handover for the last verified results.
@@ -131,7 +131,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-The test commands require `.env` and a local PostgreSQL server whose development user can create databases. They create/migrate/seed `linkus_test` and `linkus_e2e` automatically and preserve the normal `linkus` demo database. Tests retain synthetic audit/immutable assessment records; no destructive reset runs. Browser verification starts and stops its [own loopback server](docs/decisions/0054-browser-test-isolation.md) on port 3100. The demo on port 3000 can stay open. Run browser tests through the package script so they use isolated credentials and storage. Production build and demo browser tests are separate: production deliberately disables demo login. GitHub Actions runs the same checks against PostgreSQL 17.
+The test commands require `.env` and a local PostgreSQL server whose development user can create databases. They create/migrate/seed `linkus_test` and `linkus_e2e` automatically and preserve the normal `linkus` demo database. Tests retain synthetic audit/immutable assessment records; no destructive reset runs. Browser verification starts and stops its [own loopback server](docs/decisions/0054-browser-test-isolation.md) on port 3100. The demo on port 3000 can stay open. Run browser tests through the package script so they use isolated credentials and storage. On Windows, open the project with an uppercase drive letter (`D:\Linkus`). From a lowercase `d:` path the production build can load React twice and fail on `/_global-error` with `useContext`. Production build and demo browser tests are separate: production deliberately disables demo login. GitHub Actions runs the same checks against PostgreSQL 17.
 
 ## Permission and lifecycle notes
 
@@ -154,7 +154,7 @@ See the [product audit and local recovery rehearsal](docs/product-completion.md)
 
 ### Try the new workflows
 
-1. Sign in as Maya. Open `/candidate/practice`, choose a track, answer three prompts and follow the syllabus link. Practice has no effect on official results or leaderboard rank. Each finished three-turn session is [saved privately](docs/decisions/0074-saved-private-practice.md) with a practice rating, the number of study points the answers mention. It does not check correctness. Only the candidate sees **Your practice history**; sessions can be deleted and expire after 90 days. The default coach selects follow-ups by term overlap.
+1. Sign in as Maya. Open `/candidate/practice`, choose a track, answer three prompts and follow the syllabus link. Practice has no effect on official results or leaderboard rank. Each finished three-turn session is [saved privately](docs/decisions/0074-saved-private-practice.md) with a practice rating, the number of study points the answers mention. It does not check correctness. Only the candidate sees **Your practice history**; sessions can be deleted and expire after 90 days. The server [removes expired sessions hourly](docs/decisions/0078-practice-retention-sweep.md). The default coach selects follow-ups by term overlap.
 2. As Alex, open `/professional` for booking and completion totals. Both participants can download a private calendar reminder for a scheduled interview. Update local calendars manually after changes.
 3. Maya shares a published result with Northstar. In a separate browser context Northstar opens `/employer`, filters by domain and report type, adds the report to the shortlist and requests contact. Maya can accept, decline or withdraw on `/candidate`. This only shares an interest status with that organization. Revoking and granting again clears the saved entry.
 4. Sam opens `/admin/metrics` for completion, first-result time, calibration agreement and timed shortlist measurements. Historical local clocks may differ. See [ADR 0042](docs/decisions/0042-local-product-completion.md).

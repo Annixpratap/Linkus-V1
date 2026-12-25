@@ -170,7 +170,7 @@ export default async function Candidate({
           {a.version.assessment.domain.name}
         </span>
         <span
-          className={`badge ${a.result ? "badge-success" : "badge-warning"}`}
+          className={`badge ${a.result ? "badge-brand" : "badge-warning"}`}
           style={{ margin: 0 }}
         >
           {a.result
@@ -215,12 +215,53 @@ export default async function Candidate({
 
   return (
     <>
-      <p className="eyebrow">Candidate workspace</p>
-      <h1>Show hiring teams what you can do, {user.name.split(" ")[0]}.</h1>
-      <p className="lead">
-        Bring a project to a professional interview. Once your score is reviewed,
-        choose which companies can find you on their domain leaderboard.
-      </p>
+      <section className={`hero-panel ${styles.hero}`} aria-label="Next step">
+        <div>
+          <p className="eyebrow">Candidate workspace</p>
+          <h1>Show hiring teams what you can do, {user.name.split(" ")[0]}.</h1>
+          <p className="lead">
+            Bring a project to a professional interview. Once your score is
+            reviewed, choose which companies can find you on their domain
+            leaderboard.
+          </p>
+          <div className={styles.next}>
+            {next ? (
+              journey.waiting && journey.next === "review" ? (
+                <>
+                  <p>
+                    Nothing to do right now. Your interviewer scores the interview
+                    and your feedback appears below once it is checked. You can
+                    keep practicing in the meantime.
+                  </p>
+                  <Link className="button accent" href="/candidate/practice">Practice privately</Link>
+                </>
+              ) : (
+                <>
+                  <Link className="button accent" href={next.href}>{next.label}</Link>
+                  <p>{next.why}</p>
+                </>
+              )
+            ) : (
+              <>
+                <Link className="button accent" href="/candidate/visibility">Manage where you are listed</Link>
+                <p>
+                  You are listed with {journey.listedCompanies} {journey.listedCompanies === 1 ? "company" : "companies"}. Contact requests from recruiters appear at the top of this page.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+        <div className={styles.dial} aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" pathLength="100" />
+            {stepsDone > 0 && (
+              <circle cx="60" cy="60" r="50" pathLength="100"
+                strokeDasharray={`${(stepsDone / journey.steps.length) * 100} 100`} />
+            )}
+          </svg>
+          <span><strong>{stepsDone}/{journey.steps.length}</strong>steps done</span>
+        </div>
+      </section>
       <nav className="candidate-path" aria-label="Workspace sections">
         <a href="#journey">Your progress</a>
         <a href="#your-interviews">Your interviews</a>
@@ -267,32 +308,6 @@ export default async function Candidate({
             </li>
           ))}
         </ol>
-        <div className={styles.next}>
-          {next ? (
-            journey.waiting && journey.next === "review" ? (
-              <>
-                <p>
-                  Nothing to do right now. Your interviewer scores the interview
-                  and your feedback appears below once it is checked. You can
-                  keep practicing in the meantime.
-                </p>
-                <Link href="/candidate/practice">Practice privately</Link>
-              </>
-            ) : (
-              <>
-                <Link className="button" href={next.href}>{next.label}</Link>
-                <p className="muted">{next.why}</p>
-              </>
-            )
-          ) : (
-            <>
-              <Link className="button" href="/candidate/visibility">Manage where you are listed</Link>
-              <p className="muted">
-                You are listed with {journey.listedCompanies} {journey.listedCompanies === 1 ? "company" : "companies"}. Contact requests from recruiters appear at the top of this page.
-              </p>
-            </>
-          )}
-        </div>
       </section>
 
       <div id="your-interviews" className={styles.section}>

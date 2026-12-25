@@ -4,6 +4,7 @@ import { auth as clerkAuth } from "@clerk/nextjs/server";
 import { clerkConfigured } from "@/lib/clerk-config";
 import { optionalActor } from "@/lib/session";
 import { redirect } from "next/navigation";
+import { Avatar } from "../marks";
 import { Suspense } from "react";
 
 const accounts = [
@@ -122,9 +123,9 @@ export default async function Login({
                 withSignUp={false}
                 appearance={{
                   variables: {
-                    colorPrimary: "#324cc8",
-                    colorBackground: "#edf1fb",
-                    borderRadius: "2px",
+                    colorPrimary: "#3548e0",
+                    colorBackground: "#ffffff",
+                    borderRadius: "12px",
                     fontFamily: "DM Sans, Arial, sans-serif",
                   },
                 }}
@@ -157,11 +158,14 @@ export default async function Login({
                 }}
               >
                 <div>
-                  <span className={`badge ${account.badgeClass}`}>
-                    {account.role}
-                  </span>
-                  <h2>{account.label}</h2>
-                  <p className="small mono muted" style={{ marginBottom: 10 }}>
+                  <div className="row-start" style={{ marginBottom: 16 }}>
+                    <Avatar name={account.label.split(" · ")[0]} />
+                    <span className={`badge ${account.badgeClass}`} style={{ margin: 0 }}>
+                      {account.role}
+                    </span>
+                  </div>
+                  <h2 style={{ fontSize: "1.25rem" }}>{account.label}</h2>
+                  <p className="small muted" style={{ marginBottom: 10 }}>
                     {account.email}
                   </p>
                   <p className="small muted">{account.summary}</p>

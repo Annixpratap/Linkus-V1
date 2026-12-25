@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Avatar } from "./marks";
 import WorkspaceLinks from "./workspace-links";
 import { ClerkProvider, SignOutButton } from "@clerk/nextjs";
 import { signOut } from "@/auth";
@@ -106,7 +107,7 @@ export default async function Layout({
                 {actor ? (
                   <>
                     <span className="user-pill">
-                      <span className="user-dot" aria-hidden="true" />
+                      <Avatar name={actor.name} small />
                       <span>{actor.name}</span>
                       {primaryRole && (
                         <span

@@ -1,29 +1,41 @@
 .counts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0 0 40px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  gap: 14px;
+  margin: 0 0 32px;
 }
 
 .counts > div {
-  padding: 14px 16px 14px 0;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  background: #dfe5ff;
 }
 
-.counts > div + div {
-  border-left: 1px solid var(--line);
-  padding-left: 16px;
+.counts > div:nth-child(2) {
+  background: #d5f4e8;
+}
+
+.counts > div:nth-child(3) {
+  background: #ffeebd;
+}
+
+.counts > div:nth-child(4) {
+  background: #ffe1d6;
 }
 
 .counts dt {
-  font-size: 0.875rem;
-  color: var(--muted);
+  font-size: 0.9375rem;
+  color: var(--ink);
 }
 
 .counts dd {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: 2.5rem;
+  line-height: 1.1;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
@@ -31,7 +43,7 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
-  column-gap: 64px;
+  gap: 20px;
   align-items: start;
 }
 
@@ -43,14 +55,15 @@
 .layout > .side {
   grid-column: 2;
   grid-row: 1 / span 12;
-  border-left: 1px solid var(--line);
-  padding-left: 32px;
 }
 
-.section:not(:first-child) {
-  border-top: 1px solid var(--line);
-  margin-top: 40px;
-  padding-top: 32px;
+.section,
+.side {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
 }
 
 .attentionList {
@@ -119,15 +132,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .counts > div:nth-child(3) {
-    border-left: 0;
-    padding-left: 0;
-  }
-
-  .counts > div:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
-  }
-
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -135,10 +139,5 @@
   .layout > .side {
     grid-column: 1;
     grid-row: auto;
-    border-left: 0;
-    padding-left: 0;
-    border-top: 1px solid var(--line);
-    margin-top: 40px;
-    padding-top: 32px;
   }
 }

@@ -30,7 +30,12 @@ export async function adminDashboard(userId: string, page = 1) {
     activeMembershipCount,
   ] = await Promise.all([
     db.interviewerApplication.findMany({
-      include: { user: true, domain: true },
+      include: {
+        user: true,
+        domain: true,
+        // Who stepped aside, never why.
+        recusals: { select: { reviewerId: true, reviewer: { select: { name: true } } } },
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 20,
       skip: (page - 1) * 20,
@@ -91,6 +96,8 @@ export async function reviewApplication(
       await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${actorId} FOR UPDATE`;
     }
     await tx.$queryRaw`SELECT "id" FROM "InterviewerApplication" WHERE "id" = ${id} FOR UPDATE`;
+    if (await tx.applicationRecusal.count({ where: { applicationId: id, reviewerId: userId } }))
+      throw new AccessError("You stepped aside from this application");
     await tx.interviewerApplication.update({
       where: { id },
       data: { status: decision, reason: detail },
@@ -142,6 +149,38 @@ export async function reviewApplication(
         }
       }
     }
+  });
+}
+// Stepping aside is final for that administrator. It takes the same locks as
+// reviewApplication, so a recusal and a decision cannot both win.
+export async function recuseFromApplication(
+  userId: string,
+  id: string,
+  reason: string,
+) {
+  await requireRole(userId, "ADMIN");
+  const note = z.string().trim().min(10).max(1000).parse(reason);
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "InterviewerApplication" WHERE "id" = ${id} FOR UPDATE`;
+    const application = await tx.interviewerApplication.findUnique({
+      where: { id },
+      select: { userId: true },
+    });
+    if (!application || application.userId === userId) throw new AccessError();
+    const { count } = await tx.applicationRecusal.createMany({
+      data: { applicationId: id, reviewerId: userId, reason: note },
+      skipDuplicates: true,
+    });
+    if (count)
+      await tx.auditEvent.create({
+        data: {
+          actorId: userId,
+          action: "INTERVIEWER_REVIEW_RECUSED",
+          targetId: id,
+          detail: "Administrator stepped aside; another administrator must decide",
+        },
+      });
   });
 }
 export async function saveTopic(userId: string, input: unknown) {

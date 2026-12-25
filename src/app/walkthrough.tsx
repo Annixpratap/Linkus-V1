@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { projectRubric } from "@/features/interviews/project-rubric";
 import { quizFeedback } from "@/features/assessments/feedback";
 const steps = [
@@ -25,6 +25,7 @@ const steps = [
   ],
 ];
 const ratings = [4, 3, 3, 2];
+const fill = (share: number) => ({ "--w": share * 100 + "%" }) as CSSProperties;
 export default function Walkthrough() {
   const [index, select] = useState(0);
   const score = projectRubric.reduce(
@@ -32,7 +33,7 @@ export default function Walkthrough() {
     0,
   );
   return (
-    <section className="walk" id="how-it-works">
+    <section className="walk band" id="how-it-works" style={{ "--band": "var(--panel)" } as CSSProperties}>
       <div>
         <p className="eyebrow">How it works</p>
         <h2>From your project to a hiring conversation.</h2>
@@ -44,9 +45,8 @@ export default function Walkthrough() {
           {steps.map(([name, title, body], i) => (
             <div key={name}>
               <button onClick={() => select(i)} aria-pressed={index === i}>
-                <span>0{i + 1}</span>
+                <span>{i + 1}</span>
                 {title}
-                <span aria-hidden="true">{index === i ? "−" : "+"}</span>
               </button>
               {index === i && <p>{body}</p>}
             </div>
@@ -56,7 +56,7 @@ export default function Walkthrough() {
       <div className="example" aria-live="polite">
         <div className="example-head">
           <span>Example · Machine learning</span>
-          <span>0{index + 1} / 04</span>
+          <span>Step {index + 1} of 4</span>
         </div>
         {index === 0 ? (
           <>
@@ -75,15 +75,15 @@ export default function Walkthrough() {
           <>
             <h3>8 / 10 points · {quizFeedback(8, 10, {}).label}</h3>
             <dl>
-              <div>
+              <div style={fill(1)}>
                 <dt>Feature engineering</dt>
                 <dd>4 / 4</dd>
               </div>
-              <div>
+              <div style={fill(1)}>
                 <dt>Model evaluation</dt>
                 <dd>3 / 3</dd>
               </div>
-              <div>
+              <div style={fill(1 / 3)}>
                 <dt>Data leakage</dt>
                 <dd>1 / 3</dd>
               </div>
@@ -106,7 +106,7 @@ export default function Walkthrough() {
             <h3>{score} / 100</h3>
             <dl>
               {projectRubric.map((c, i) => (
-                <div key={c.title}>
+                <div key={c.title} style={fill(ratings[i] / 4)}>
                   <dt>{c.title}</dt>
                   <dd>{ratings[i]} / 4</dd>
                 </div>

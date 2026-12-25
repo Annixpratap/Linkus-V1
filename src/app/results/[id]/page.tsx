@@ -60,7 +60,7 @@ export default async function Result({
               <span className={`badge ${r.shareable ? "badge-success" : ""}`} style={{ margin: 0 }}>
                 {!r.owner ? "Shared result" : r.shareable ? "Current result" : "Historical result"}
               </span>
-              <span className="small muted mono">
+              <span className="small muted">
                 {r.type} · Version {r.version} ·{" "}
                 {formatDay(new Date(r.date))} (UTC)
               </span>
@@ -74,7 +74,7 @@ export default async function Result({
                 </p>
               </div>
             </div>
-            <div className="progress-track" aria-hidden="true">
+            <div className="progress-track" style={{ marginTop: 12 }} aria-hidden="true">
               <div className="progress-fill" style={{width: `${r.percentage}%`}} />
             </div>
             {r.owner && <section className="divider">

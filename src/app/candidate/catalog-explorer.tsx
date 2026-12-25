@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import QuizReview from "./quiz-review";
+import { TrackMark } from "@/app/marks";
 
 type DomainItem = {
   id: string;
@@ -155,6 +156,7 @@ export default function CatalogExplorer({
         </section>
       )}
 
+      <div className="track-grid">
       {visibleDomains.map((d) => {
         const versions = d.assessments.flatMap((a) => a.versions);
         const completed = versions.filter((v) => statusByVersion.get(v.id)?.resultId).length;
@@ -164,14 +166,12 @@ export default function CatalogExplorer({
         const expanded = selectedDomain !== "all" || normalizedQuery !== "" || inProgress;
         return (
         <section className="card" key={d.id}>
-          <div className="row" style={{ marginBottom: 6 }}>
-            <div className="row-start">
-              <span className="badge badge-brand">Domain</span>
-              <span className="badge">
+          <div className="row" style={{ marginBottom: 14 }}>
+            <TrackMark id={d.id} />
+              <span className="badge" style={{ margin: 0 }}>
                 {d.topics.length} syllabus{" "}
                 {d.topics.length === 1 ? "topic" : "topics"}
               </span>
-            </div>
           </div>
           <h2 style={{ fontSize: "1.35rem", marginBottom: 6 }}>{d.name}</h2>
           <p className="muted">{d.description}</p>
@@ -251,6 +251,7 @@ export default function CatalogExplorer({
         </section>
         );
       })}
+      </div>
     </div>
   );
 }

@@ -72,6 +72,7 @@ export async function retentionPreview() {
           quizHistoryDue: number;
           auditDue: number;
           deliveredPayloadsDue: number;
+          practiceDue: number;
         }>
       >`
       SELECT
@@ -79,7 +80,8 @@ export async function retentionPreview() {
         (SELECT count(*)::int FROM "Result" WHERE "createdAt" + interval '12 months' <= now()) AS "quizHistoryDue",
         (SELECT count(*)::int FROM "AuditEvent" WHERE "createdAt" + interval '1 year' <= now()) AS "auditDue",
         (SELECT count(*)::int FROM "InterviewNotification"
-          WHERE status = 'DELIVERED' AND "deliveredAt" + interval '30 days' <= now()) AS "deliveredPayloadsDue"
+          WHERE status = 'DELIVERED' AND "deliveredAt" + interval '30 days' <= now()) AS "deliveredPayloadsDue",
+        (SELECT count(*)::int FROM "PracticeSession" WHERE "expiresAt" <= now()) AS "practiceDue"
     `;
       const references: string[] = [];
       let cursor: string | undefined;
