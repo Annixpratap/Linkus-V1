@@ -41,6 +41,10 @@ Migrations run before each release. Releases start only when someone presses dep
 
 On another host, build the [Dockerfile](../Dockerfile), run `node node_modules/prisma/build/index.js migrate deploy`, keep a persistent disk at `/data`, and run one instance behind HTTPS. Keep the listen address at `0.0.0.0`: a loopback address breaks sign-in behind a proxy.
 
+### Free staging (Render free plan and Neon)
+
+[ADR 0084](decisions/0084-free-staging-on-render-and-neon.md) records the free setup. Create a Neon project, run `migrate deploy` against it, then create a Render free web service with the Docker runtime and these extra values: `DATABASE_URL` (the Neon address), `MIGRATE_ON_START=true` and `RESUME_STORAGE_DIR=/data/resumes`. There is no disk on the free plan, so résumés are lost on each restart. Use synthetic data only.
+
 ## 3. Create the first administrator
 
 The database starts empty. Demo data cannot be loaded in production. Accept your own Clerk invitation, copy your Clerk user ID, then run this in the Render service shell:

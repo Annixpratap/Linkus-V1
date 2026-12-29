@@ -13,18 +13,26 @@ export async function startAttempt(userId: string, versionId: string) {
   const [clock] = await db.$queryRaw<
     { now: Date }[]
   >`SELECT clock_timestamp() as now`;
-  return db.attempt.upsert({
-    where: { userId_versionId: { userId, versionId } },
-    update: {},
-    create: {
-      userId,
-      versionId,
-      startedAt: clock.now,
-      deadline: new Date(
-        clock.now.getTime() + version.timeLimitMinutes * 60000,
-      ),
-    },
-  });
+  const where = { userId_versionId: { userId, versionId } };
+  try {
+    return await db.attempt.upsert({
+      where,
+      update: {},
+      create: {
+        userId,
+        versionId,
+        startedAt: clock.now,
+        deadline: new Date(
+          clock.now.getTime() + version.timeLimitMinutes * 60000,
+        ),
+      },
+    });
+  } catch (error) {
+    // A concurrent start created the attempt first: return that one.
+    if ((error as { code?: string }).code === "P2002")
+      return db.attempt.findUniqueOrThrow({ where });
+    throw error;
+  }
 }
 
 // Every read/mutation of an attempt serializes against the same row, including expiry.
