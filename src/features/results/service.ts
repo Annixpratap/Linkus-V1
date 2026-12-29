@@ -127,6 +127,8 @@ export async function setShare(
     const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
     if (
       !locked.length ||
+      // Rechecked under the lock: the account may have closed meanwhile.
+      !(await tx.user.findFirst({ where: { id: userId, active: true }, select: { id: true } })) ||
       !(await tx.result.findFirst({
         where: { id: resultId, ...(grant ? { published: true } : {}), attempt: { userId } },
       })) ||

@@ -29,13 +29,14 @@ test("catalog search preserves typing and keyboard focus through history and res
   await page.goto("/login");
   await page.getByRole("button", { name: "Continue as Noah", exact: true }).click();
   await page.waitForURL(/\/candidate$/);
+  await page.goto("/candidate/quizzes");
   // Ensure the isolated account has a history link even on a fresh database.
   await openQuiz(page, "Machine Learning in Practice");
   await page.waitForURL(/\/(candidate\/attempts|results)\//);
 
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("/candidate?page=1");
+    await page.goto("/candidate/quizzes?page=1");
     await page.evaluate(() => document.fonts.ready);
     const search = page.getByRole("searchbox");
     const track = page.getByRole("button", { name: "Machine Learning", exact: true });
@@ -55,7 +56,7 @@ test("catalog search preserves typing and keyboard focus through history and res
     await page.getByRole("button", { name: "Reset filters" }).press("Enter");
     await expect(search).toBeFocused();
     await expect(search).toHaveValue("");
-    await expect(page).toHaveURL(/\/candidate\?page=1$/);
+    await expect(page).toHaveURL(/\/candidate\/quizzes\?page=1$/);
     await expect(track).toHaveAttribute("aria-pressed", "false");
     const labelTop = await page.locator('label[for="catalog-search"]').evaluate(el => el.getBoundingClientRect().top);
     expect(labelTop).toBeGreaterThanOrEqual(await page.getByRole("banner").evaluate(el => el.getBoundingClientRect().bottom));

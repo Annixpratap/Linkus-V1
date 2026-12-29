@@ -5,6 +5,7 @@ import {
   privacyIntakeAvailable,
   privacyKind,
 } from "@/features/privacy/service";
+import { privacyContact } from "@/lib/app-config";
 import { submitDataRequest } from "@/app/actions";
 import { ActionForm, ActionSubmit } from "@/app/action-form";
 
@@ -34,16 +35,22 @@ export default async function PrivacyPage() {
   }
 
   const requests = await myPrivacyRequests(user.id);
+  const contact = privacyContact();
 
   return (
     <>
       <p className="eyebrow">Account and privacy</p>
       <h1>Ask about your personal data.</h1>
       <p className="lead">
-        This local development form records a request for operator review. It
-        does not immediately change or delete your account. Do not enter
-        passwords, answers, or private documents in the description.
+        Send a request for an administrator to review. It does not immediately
+        change or delete your account. Do not enter passwords, answers, or
+        private documents in the description.
       </p>
+      {contact && (
+        <p>
+          You can also write to <a href={`mailto:${contact}`}>{contact}</a>, including after your account is closed.
+        </p>
+      )}
 
       <section className="profile-section" aria-labelledby="request-heading">
         <div>
@@ -94,6 +101,7 @@ export default async function PrivacyPage() {
                     {request.createdAt.toLocaleDateString("en-IN")}
                   </time>
                   {request.details && <p className="muted">{request.details}</p>}
+                  {request.response && <p><strong>Answer:</strong> {request.response}</p>}
                 </li>
               ))}
             </ul>

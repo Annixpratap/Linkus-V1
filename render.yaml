@@ -1,0 +1,41 @@
+# Render Blueprint. Nothing is created until an owner connects this file in the
+# Render dashboard, and later deployments start only by hand. See docs/go-live.md.
+services:
+  - type: web
+    name: linkus
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    # One instance: the résumé disk cannot be shared between instances.
+    numInstances: 1
+    autoDeployTrigger: "off"
+    preDeployCommand: node node_modules/prisma/build/index.js migrate deploy
+    healthCheckPath: /api/health
+    disk:
+      name: resumes
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: linkus-db
+          property: connectionString
+      # The dashboard asks for each value below when the Blueprint is created.
+      - key: APP_ORIGIN
+        sync: false
+      - key: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: PRIVACY_CONTACT_EMAIL
+        sync: false
+      - key: INTERVIEW_MEETING_ALLOWED_HOSTS
+        sync: false
+
+databases:
+  - name: linkus-db
+    region: singapore
+    plan: 0.5c-1g
+    postgresMajorVersion: "17"
+    # Only services in the same Render region can connect.
+    ipAllowList: []

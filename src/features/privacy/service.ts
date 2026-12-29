@@ -1,5 +1,7 @@
 import { db } from "@/lib/db";
 import { AccessError, actor, requireRole } from "@/features/identity/service";
+import { privacyContact } from "@/lib/app-config";
+import { PrivacyOperationError } from "@/features/privacy/closure";
 import { z } from "zod";
 
 export const privacyKind = z.enum([
@@ -15,7 +17,9 @@ const requestInput = z.object({
   details: z.string().trim().max(1000).optional(),
 });
 
-export const privacyIntakeAvailable = process.env.NODE_ENV !== "production";
+// Never collect real requests without a monitored contact (ADR 0031).
+export const privacyIntakeAvailable =
+  process.env.NODE_ENV !== "production" || Boolean(privacyContact());
 
 export async function submitPrivacyRequest(
   userId: string,
@@ -86,7 +90,42 @@ export async function myPrivacyRequests(userId: string) {
       status: true,
       details: true,
       createdAt: true,
+      response: true,
+      resolvedAt: true,
     },
+  });
+}
+
+// Record an answer. Closing an account has its own operation, so a closure
+// request can be declined here but never marked done without the closure.
+export async function answerPrivacyRequest(
+  adminId: string,
+  requestId: string,
+  input: { outcome: string; response: string },
+) {
+  if (!privacyIntakeAvailable) throw new AccessError();
+  await requireRole(adminId, "ADMIN");
+  const data = z
+    .object({
+      outcome: z.enum(["FULFILLED", "DECLINED"]),
+      response: z.string().trim().min(10, "Write a short answer for the requester.").max(1000),
+    })
+    .parse(input);
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "PrivacyRequest" WHERE "id" = ${requestId} FOR UPDATE`;
+    const request = await tx.privacyRequest.findUnique({ where: { id: requestId } });
+    if (!request || request.status !== "OPEN") throw new AccessError();
+    if (request.userId === adminId)
+      throw new PrivacyOperationError("Another administrator must answer your request.");
+    if (data.outcome === "FULFILLED" && ["ACCOUNT_CLOSURE", "ERASURE"].includes(request.kind))
+      throw new PrivacyOperationError("Close the account to complete this request.");
+    await tx.privacyRequest.update({
+      where: { id: requestId },
+      data: { status: data.outcome, response: data.response, resolvedAt: new Date(), resolvedById: adminId },
+    });
+    await tx.auditEvent.create({
+      data: { actorId: adminId, action: `privacy.request.${data.outcome.toLowerCase()}`, targetId: requestId, detail: request.kind },
+    });
   });
 }
 

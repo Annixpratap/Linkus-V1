@@ -15,6 +15,7 @@ import { employerInterviewEvaluations } from "@/features/interviews/review";
 import styles from "./employer.module.css";
 
 type Params = {
+  view?: string;
   page?: string;
   board?: string;
   domain?: string;
@@ -22,9 +23,24 @@ type Params = {
   saved?: string;
   version?: string;
 };
+type State = Partial<Record<keyof Params, string | undefined>>;
+type Interview = Awaited<
+  ReturnType<typeof employerInterviewEvaluations>
+>[number];
+type Quiz = Awaited<ReturnType<typeof employerResults>>["results"][number];
 
 const pageNumber = (value?: string) =>
   Math.max(1, Math.min(10000, Math.floor(Number(value) || 1)));
+
+// Builds an employer URL from explicit state; first pages are implied.
+function toHref(state: State) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(state))
+    if (value && !((key === "page" || key === "board") && value === "1"))
+      search.set(key, value);
+  const text = search.toString();
+  return text ? "/employer?" + text : "/employer";
+}
 
 export default async function Employer({
   searchParams,
@@ -34,72 +50,116 @@ export default async function Employer({
   const u = await currentUser();
   if (!u.roles.some((role) => role.role === "EMPLOYER")) notFound();
   const params = await searchParams;
+  const shared = params.view === "shared";
+  const saved = params.saved === "1";
   const domain =
-    typeof params.domain === "string" && params.domain
+    !shared && typeof params.domain === "string" && params.domain
       ? params.domain.slice(0, 128)
       : undefined;
   const kind =
-    params.kind === "quiz" || params.kind === "interview"
+    shared && (params.kind === "quiz" || params.kind === "interview")
       ? params.kind
       : undefined;
   const version =
     kind && typeof params.version === "string" && params.version
       ? params.version.slice(0, 128)
       : undefined;
-  const saved = params.saved === "1";
-  const filter = { domain, kind, version, saved };
   const page = pageNumber(params.page);
   const boardPage = pageNumber(params.board);
-  // Every link keeps the other list's position and the active filters.
-  const query = (change: Partial<Record<keyof Params, string | undefined>>) => {
-    const state: Record<string, string | undefined> = {
-      domain,
-      kind,
-      version,
-      saved: saved ? "1" : undefined,
-      page: page > 1 ? String(page) : undefined,
-      board: boardPage > 1 ? String(boardPage) : undefined,
-      ...change,
-    };
-    const search = new URLSearchParams();
-    for (const [key, value] of Object.entries(state))
-      if (value && !((key === "page" || key === "board") && value === "1"))
-        search.set(key, value);
-    return search.toString();
-  };
-  const href = (change: Parameters<typeof query>[0]) => {
-    const text = query(change);
-    return text ? "/employer?" + text : "/employer";
-  };
-  const returnTo = query({});
-  const [{ results, totalCount }, interviews, domains, board] =
-    await Promise.all([
-      employerResults(u.id, page, filter),
-      employerInterviewEvaluations(u.id, filter, page),
-      roleDomains(u.id),
-      leaderboard(u.id, domain, boardPage, saved),
-    ]);
-  const interviewEvaluations = interviews.slice(0, 20);
-  const dates = await contactDates(u.id, {
-    quiz: results.filter((r) => r.contactStatus !== "NONE").map((r) => r.grantId),
-    interview: [...board.items, ...interviewEvaluations]
+  // Each view keeps only the parameters it uses, so links stay short.
+  const state: State = shared
+    ? {
+        view: "shared",
+        kind,
+        version,
+        saved: saved ? "1" : undefined,
+        page: String(page),
+      }
+    : { domain, saved: saved ? "1" : undefined, board: String(boardPage) };
+  const href = (change: State) => toHref({ ...state, ...change });
+  const returnTo = href({}).replace(/^\/employer\??/, "");
+
+  return (
+    <>
+      <h1>Find candidates</h1>
+      <p className="lead">
+        Browse candidates who listed with your company, or review results
+        shared with you.
+      </p>
+      <nav className="tabs" aria-label="Employer views">
+        <Link
+          href={toHref({ domain })}
+          aria-current={!shared && !saved ? "page" : undefined}
+        >
+          Leaderboard
+        </Link>
+        <Link
+          href={toHref({ domain, saved: "1" })}
+          aria-current={!shared && saved ? "page" : undefined}
+        >
+          Shortlist
+        </Link>
+        <Link
+          href={toHref({ view: "shared" })}
+          aria-current={shared ? "page" : undefined}
+        >
+          Shared with you
+        </Link>
+      </nav>
+      {shared ? (
+        <SharedView
+          userId={u.id}
+          filter={{ kind, version, saved }}
+          page={page}
+          href={href}
+          returnTo={returnTo}
+        />
+      ) : (
+        <BoardView
+          userId={u.id}
+          domain={domain}
+          saved={saved}
+          page={boardPage}
+          href={href}
+          returnTo={returnTo}
+        />
+      )}
+    </>
+  );
+}
+
+async function BoardView({
+  userId,
+  domain,
+  saved,
+  page,
+  href,
+  returnTo,
+}: {
+  userId: string;
+  domain?: string;
+  saved: boolean;
+  page: number;
+  href: (change: State) => string;
+  returnTo: string;
+}) {
+  const [domains, board] = await Promise.all([
+    roleDomains(userId),
+    leaderboard(userId, domain, page, saved),
+  ]);
+  const dates = await contactDates(userId, {
+    quiz: [],
+    interview: board.items
       .filter((s) => s.contactStatus !== "NONE")
       .map((s) => s.id),
   });
   const current = domains.find((d) => d.id === domain);
   const listedTotal = Object.values(board.domains).reduce((n, c) => n + c, 0);
-  const reportCount = results.length + interviewEvaluations.length;
-
+  const domainHref = (id?: string) => href({ domain: id, board: "1" });
   return (
     <>
-      <p className="eyebrow">Employer workspace</p>
-      <h1>Find candidates by skill</h1>
-      <p className="lead">
-        Choose a domain to see who’s open to a conversation. Review projects,
-        interview ratings and supporting quizzes before you reach out.
-      </p>
       <nav className="domain-links" aria-label="Browse leaderboards">
-        <Link href="/employer" aria-current={!domain ? "page" : undefined}>
+        <Link href={domainHref()} aria-current={!domain ? "page" : undefined}>
           All domains
           {listedTotal > 0 && (
             <span className={styles.count}> · {listedTotal}</span>
@@ -110,7 +170,7 @@ export default async function Employer({
           return (
             <Link
               key={d.id}
-              href={`/employer?domain=${encodeURIComponent(d.id)}`}
+              href={domainHref(d.id)}
               aria-current={domain === d.id ? "page" : undefined}
               aria-label={`${d.name}, ${listed} listed ${listed === 1 ? "candidate" : "candidates"}`}
             >
@@ -120,254 +180,274 @@ export default async function Employer({
           );
         })}
       </nav>
-      <form action="/employer" className={`row ${styles.filters}`}>
-        <label>
-          Role domain
-          <select name="domain" defaultValue={domain ?? ""}>
-            <option value="">All domains</option>
-            {domains.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Evidence type
-          <select name="kind" defaultValue={kind ?? ""}>
-            <option value="">All evidence</option>
-            <option value="quiz">Quiz</option>
-            <option value="interview">Interview</option>
-          </select>
-        </label>
-        <label className="row-start">
-          <input
-            name="saved"
-            type="checkbox"
-            value="1"
-            defaultChecked={saved}
-          />{" "}
-          Shortlist only
-        </label>
-        <button>Apply filters</button>
-        <Link href="/employer">Reset</Link>
-      </form>
-      <p className="small muted">
-        Numbers after each domain count candidates listed with your company.
-        Shortlists are shared with your organization. “Evidence type” filters
-        only the directly shared reports further down.
-      </p>
       <Leaderboard
         board={board}
         dates={dates}
         domain={current}
         domains={domains}
         saved={saved}
-        page={boardPage}
+        page={page}
         pageHref={(n) => href({ board: String(n) })}
-        domainHref={(id) =>
-          href({ domain: id, version: undefined, page: "1", board: "1" })
-        }
+        domainHref={domainHref}
         returnTo={returnTo}
       />
-
-      <h2 className="divider">Reports shared directly</h2>
-      <p className="small muted">
-        {version
-          ? "Showing one quiz version or scoring guide. Apply filters to see all. "
-          : "Compare scores only between candidates who took the same quiz version or were scored with the same interview scoring guide. "}
-        Contact requests ask for interest inside Linkus. No personal contact
-        details are shared.
-      </p>
-      <p className="eyebrow divider">
-        On this page · {reportCount} {reportCount === 1 ? "report" : "reports"}
-      </p>
-
-      {kind !== "quiz" && (
-        <section
-          className="divider"
-          aria-labelledby="shared-interviews-heading"
-        >
-          <h2 id="shared-interviews-heading">Interview evaluations</h2>
-          <p className="small muted">
-            These candidates shared one interview result with your company
-            without listing on the leaderboard. Interviewers’ private notes and
-            conflict checks are never shown.
-          </p>
-          {!interviewEvaluations.length ? (
-            <p className="small muted">
-              {saved
-                ? "No shortlisted interview results here."
-                : "No interview results shared directly on this page."}
-            </p>
-          ) : (
-            interviewEvaluations.map((share) => {
-              const evaluation = share.evaluation;
-              const contact = dates[share.id] ?? {};
-              return (
-                <article className="divider" key={share.id}>
-                  <p className="eyebrow">
-                    {evaluation.session.domain.name} ·{" "}
-                    {evaluation.rubricVersion.rubric.title}, scoring guide{" "}
-                    {evaluation.rubricVersion.number}
-                  </p>
-                  <h3>{share.displayName}</h3>
-                  <p className="small muted">
-                    Shared with {share.organization.name} · interviewed{" "}
-                    {formatDay(evaluation.session.startsAt)}
-                    {evaluation.revision > 1 &&
-                      " · rating corrected after review"}
-                  </p>
-                  <p>
-                    <strong>Interview score:</strong>{" "}
-                    {formatScore(evaluation.score)} of 100
-                  </p>
-                  <ol className="plain-list">
-                    {evaluation.ratings.map(({ rating, criterion }) => (
-                      <li className="divider" key={criterion.title}>
-                        <strong>{criterion.title}</strong> · {rating} of 4 ·{" "}
-                        {criterion.weight}% of score
-                        <p className="small muted">{criterion.description}</p>
-                        <p className="small muted">
-                          What {rating} means:{" "}
-                          {
-                            [
-                              criterion.anchor0,
-                              criterion.anchor1,
-                              criterion.anchor2,
-                              criterion.anchor3,
-                              criterion.anchor4,
-                            ][rating]
-                          }
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                  <Link
-                    href={href({
-                      kind: "interview",
-                      version: evaluation.rubricVersionId,
-                      page: "1",
-                    })}
-                  >
-                    Compare only with this scoring guide
-                  </Link>
-                  <EvidenceControls
-                    kind="interview"
-                    grant={share.id}
-                    status={share.contactStatus}
-                    saved={share.shortlistedAt}
-                    requestedAt={contact.requestedAt}
-                    repliedAt={contact.repliedAt}
-                  />
-                </article>
-              );
-            })
-          )}
-        </section>
-      )}
-
-      {kind === "interview" ? null : !results.length ? (
-        <section className="divider">
-          <h2>
-            {totalCount === 0
-              ? "No matching quiz reports"
-              : `No quiz reports on page ${page}`}
-          </h2>
-          <p className="muted" style={{ marginBottom: 0 }}>
-            {totalCount === 0
-              ? saved
-                ? "No shortlisted quiz reports match these filters."
-                : "Quiz reports appear here when a candidate shares one with your organization."
-              : "Return to an earlier page to review active shares."}
-          </p>
-        </section>
-      ) : (
-        <div>
-          {results.map((r) => {
-            const assessment = r.result.attempt.version.assessment;
-            const versionNumber = r.result.attempt.version.number;
-            const contact = dates[r.grantId] ?? {};
-            return (
-              <section
-                className="divider grid-2"
-                key={`${r.resultId}-${r.organization.name}`}
-              >
-                <div>
-                  <p className="eyebrow">
-                    Shared with {r.organization.name} · version {versionNumber}
-                  </p>
-                  <h2 style={{ marginBottom: 4 }}>{r.displayName}</h2>
-                  <p className="small muted" style={{ marginBottom: 14 }}>
-                    {assessment.domain.name} · {assessment.title} (
-                    {assessment.level})
-                  </p>
-
-                  <div className="row" style={{ marginBottom: 8 }}>
-                    <div className="stat">
-                      {formatScore(r.result.percentage)}%
-                    </div>
-                    <div className="small muted tabular">
-                      {r.result.points} / {r.result.maxPoints} pts
-                    </div>
-                  </div>
-                  <div className="progress-track" style={{ marginBottom: 14 }}>
-                    <div
-                      className="progress-fill"
-                      style={{
-                        width: `${Math.min(100, Math.max(0, r.result.percentage))}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <div className="row">
-                    <span className="small muted">
-                      Completed {formatDay(r.result.createdAt)}
-                    </span>
-                    <Link
-                      className="button secondary"
-                      href={`/results/${r.resultId}?grant=${encodeURIComponent(r.grantId)}&from=${encodeURIComponent(returnTo)}`}
-                    >
-                      Review assessment evidence
-                    </Link>
-                    <Link
-                      href={href({
-                        kind: "quiz",
-                        version: r.result.attempt.version.id,
-                        page: "1",
-                      })}
-                    >
-                      Compare only with this quiz version
-                    </Link>
-                  </div>
-                  <EvidenceControls
-                    kind="quiz"
-                    grant={r.grantId}
-                    status={r.contactStatus}
-                    saved={r.shortlistedAt}
-                    requestedAt={contact.requestedAt}
-                    repliedAt={contact.repliedAt}
-                  />
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="row" style={{ marginTop: 12 }}>
-        {page > 1 && (
-          <Link className="button secondary" href={href({ page: String(page - 1) })}>
-            Previous page
-          </Link>
-        )}
-        {(page * 20 < totalCount || interviews.length > 20) && (
-          <Link className="button secondary" href={href({ page: String(page + 1) })}>
-            Next page
-          </Link>
-        )}
-      </div>
     </>
+  );
+}
+
+async function SharedView({
+  userId,
+  filter,
+  page,
+  href,
+  returnTo,
+}: {
+  userId: string;
+  filter: { kind?: "quiz" | "interview"; version?: string; saved: boolean };
+  page: number;
+  href: (change: State) => string;
+  returnTo: string;
+}) {
+  const [{ results, totalCount }, interviews] = await Promise.all([
+    employerResults(userId, page, filter),
+    employerInterviewEvaluations(userId, filter, page),
+  ]);
+  const interviewEvaluations = interviews.slice(0, 20);
+  const dates = await contactDates(userId, {
+    quiz: results
+      .filter((r) => r.contactStatus !== "NONE")
+      .map((r) => r.grantId),
+    interview: interviewEvaluations
+      .filter((s) => s.contactStatus !== "NONE")
+      .map((s) => s.id),
+  });
+  // One list, newest share first.
+  const items = [
+    ...interviewEvaluations.map((share) => ({
+      type: "interview" as const,
+      at: share.createdAt,
+      share,
+    })),
+    ...results.map((share) => ({
+      type: "quiz" as const,
+      at: share.grantedAt,
+      share,
+    })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+  const kinds = [
+    { label: "All", kind: undefined },
+    { label: "Interviews", kind: "interview" },
+    { label: "Quizzes", kind: "quiz" },
+  ] as const;
+  const hasMore = page * 20 < totalCount || interviews.length > 20;
+
+  return (
+    <section aria-label="Shared with you">
+      <nav className="domain-links" aria-label="Filter shared results">
+        {kinds.map((k) => (
+          <Link
+            key={k.label}
+            href={href({ kind: k.kind, version: undefined, page: "1" })}
+            aria-current={
+              filter.kind === k.kind && !filter.version ? "page" : undefined
+            }
+          >
+            {k.label}
+          </Link>
+        ))}
+        <Link
+          href={href({ saved: filter.saved ? undefined : "1", page: "1" })}
+          aria-current={filter.saved ? "page" : undefined}
+        >
+          Shortlisted only
+        </Link>
+      </nav>
+      {filter.version && (
+        <p className="small muted">
+          Showing one{" "}
+          {filter.kind === "quiz" ? "quiz version" : "scoring guide"} only.{" "}
+          <Link href={href({ kind: undefined, version: undefined, page: "1" })}>
+            Show all
+          </Link>
+        </p>
+      )}
+      {!items.length ? (
+        <p className="muted">
+          {page > 1
+            ? "Nothing more on this page. Return to an earlier page."
+            : filter.saved
+              ? "No shortlisted results match these filters."
+              : "Results appear here when a candidate shares one with your company."}
+        </p>
+      ) : (
+        items.map((item) =>
+          item.type === "interview" ? (
+            <InterviewRow
+              key={item.share.id}
+              share={item.share}
+              contact={dates[item.share.id] ?? {}}
+              compareHref={href({
+                kind: "interview",
+                version: item.share.evaluation.rubricVersionId,
+                page: "1",
+              })}
+            />
+          ) : (
+            <QuizRow
+              key={`${item.share.resultId}-${item.share.organization.name}`}
+              share={item.share}
+              contact={dates[item.share.grantId] ?? {}}
+              returnTo={returnTo}
+              compareHref={href({
+                kind: "quiz",
+                version: item.share.result.attempt.version.id,
+                page: "1",
+              })}
+            />
+          ),
+        )
+      )}
+      {(page > 1 || hasMore) && (
+        <nav className={styles.pager} aria-label="Shared result pages">
+          {page > 1 && (
+            <Link href={href({ page: String(page - 1) })}>Previous page</Link>
+          )}
+          {hasMore && (
+            <Link href={href({ page: String(page + 1) })}>Next page</Link>
+          )}
+        </nav>
+      )}
+    </section>
+  );
+}
+
+type Contact = { requestedAt?: Date; repliedAt?: Date };
+
+function InterviewRow({
+  share,
+  contact,
+  compareHref,
+}: {
+  share: Interview;
+  contact: Contact;
+  compareHref: string;
+}) {
+  const evaluation = share.evaluation;
+  const titleId = `interview-${share.id}`;
+  return (
+    <section className={styles.item} aria-labelledby={titleId}>
+      <div className={styles.itemHead}>
+        <div>
+          <h3 id={titleId}>{share.displayName}</h3>
+          <p className="small muted">
+            Interview · {evaluation.session.domain.name} ·{" "}
+            {evaluation.rubricVersion.rubric.title}, scoring guide{" "}
+            {evaluation.rubricVersion.number}
+            {evaluation.revision > 1 && " · rating corrected after review"}
+          </p>
+        </div>
+        <span className={styles.score}>
+          <strong>{formatScore(evaluation.score)}</strong>
+          <small>of 100</small>
+        </span>
+        <span className={`small muted ${styles.when}`}>
+          Interviewed {formatDay(evaluation.session.startsAt)}
+          <br />
+          Shared with {share.organization.name}
+        </span>
+      </div>
+      <details className={styles.breakdown}>
+        <summary>Criterion ratings</summary>
+        <ol className="plain-list">
+          {evaluation.ratings.map(({ rating, criterion }) => (
+            <li key={criterion.title}>
+              <strong>{criterion.title}</strong> · {rating} of 4 ·{" "}
+              {criterion.weight}% of score
+              <p className="small muted">{criterion.description}</p>
+              <p className="small muted">
+                What {rating} means:{" "}
+                {
+                  [
+                    criterion.anchor0,
+                    criterion.anchor1,
+                    criterion.anchor2,
+                    criterion.anchor3,
+                    criterion.anchor4,
+                  ][rating]
+                }
+              </p>
+            </li>
+          ))}
+        </ol>
+      </details>
+      <div className={styles.itemActions}>
+        <Link href={compareHref}>Compare only with this scoring guide</Link>
+      </div>
+      <EvidenceControls
+        kind="interview"
+        grant={share.id}
+        status={share.contactStatus}
+        saved={share.shortlistedAt}
+        requestedAt={contact.requestedAt}
+        repliedAt={contact.repliedAt}
+      />
+    </section>
+  );
+}
+
+function QuizRow({
+  share,
+  contact,
+  returnTo,
+  compareHref,
+}: {
+  share: Quiz;
+  contact: Contact;
+  returnTo: string;
+  compareHref: string;
+}) {
+  const version = share.result.attempt.version;
+  const assessment = version.assessment;
+  const titleId = `quiz-${share.grantId}`;
+  return (
+    <section className={styles.item} aria-labelledby={titleId}>
+      <div className={styles.itemHead}>
+        <div>
+          <h3 id={titleId}>{share.displayName}</h3>
+          <p className="small muted">
+            Quiz · {assessment.domain.name} · {assessment.title} (
+            {assessment.level}), version {version.number}
+          </p>
+        </div>
+        <span className={styles.score}>
+          <strong>{formatScore(share.result.percentage)}%</strong>
+          <small>
+            {share.result.points} / {share.result.maxPoints} pts
+          </small>
+        </span>
+        <span className={`small muted ${styles.when}`}>
+          Completed {formatDay(share.result.createdAt)}
+          <br />
+          Shared with {share.organization.name}
+        </span>
+      </div>
+      <div className={styles.itemActions}>
+        <Link
+          className="button secondary"
+          href={`/results/${share.resultId}?grant=${encodeURIComponent(share.grantId)}&from=${encodeURIComponent(returnTo)}`}
+        >
+          Review assessment evidence
+        </Link>
+        <Link href={compareHref}>Compare only with this quiz version</Link>
+      </div>
+      <EvidenceControls
+        kind="quiz"
+        grant={share.grantId}
+        status={share.contactStatus}
+        saved={share.shortlistedAt}
+        requestedAt={contact.requestedAt}
+        repliedAt={contact.repliedAt}
+      />
+    </section>
   );
 }

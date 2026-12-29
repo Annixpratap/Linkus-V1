@@ -150,6 +150,8 @@ export default function InterviewFeedback({
             <h3>{new Date(latest.session.startsAt).toLocaleDateString("en")}</h3>
             <FeedbackDetail item={latest} sharing={sharing} />
           </article>
+          {earlier.length > 0 && <details className="divider">
+          <summary>Earlier feedback ({earlier.length})</summary>
           {earlier.map((item) => (
             <details className="divider" key={item.id}>
               <summary>
@@ -159,6 +161,7 @@ export default function InterviewFeedback({
               <FeedbackDetail item={item} sharing={sharing} />
             </details>
           ))}
+          </details>}
         </>
       )}
       {(sharing.grants.length > 0 || sharing.page > 1) && (
@@ -208,14 +211,14 @@ export default function InterviewFeedback({
           <div className="row">
             {sharing.page > 1 && (
               <Link
-                href={`/candidate?permissionsPage=${sharing.page - 1}#interview-permissions`}
+                href={`/candidate/interviews?permissionsPage=${sharing.page - 1}#interview-permissions`}
               >
                 Newer shares
               </Link>
             )}
             {sharing.hasMore && (
               <Link
-                href={`/candidate?permissionsPage=${sharing.page + 1}#interview-permissions`}
+                href={`/candidate/interviews?permissionsPage=${sharing.page + 1}#interview-permissions`}
               >
                 Older shares
               </Link>

@@ -29,7 +29,7 @@ export function formatDay(date: Date) {
   });
 }
 
-const returnKeys = ["domain", "kind", "version", "saved", "page", "board"];
+const returnKeys = ["view", "domain", "kind", "version", "saved", "page", "board"];
 // Rebuild a recruiter return path from known filter keys only, so a crafted
 // link cannot redirect elsewhere.
 export function employerReturnPath(from?: string | string[]) {

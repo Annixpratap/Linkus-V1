@@ -1,64 +1,30 @@
-.counts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin: 0 0 32px;
+.header h1 {
+  margin-bottom: 16px;
 }
 
-.counts > div {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  padding: 20px 22px;
-  border-radius: var(--radius-lg);
-  background: #dfe5ff;
-}
-
-.counts > div:nth-child(2) {
-  background: #d5f4e8;
-}
-
-.counts > div:nth-child(3) {
-  background: #ffeebd;
-}
-
-.counts > div:nth-child(4) {
-  background: #ffe1d6;
-}
-
-.counts dt {
-  font-size: 0.9375rem;
-  color: var(--ink);
-}
-
-.counts dd {
-  margin: 0;
-  font-size: 2.5rem;
-  line-height: 1.1;
-  font-weight: 750;
+.badge {
+  display: inline-block;
+  min-width: 1.5rem;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
 }
 
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
-  gap: 20px;
-  align-items: start;
+.totals {
+  margin: 0 0 16px;
+  font-variant-numeric: tabular-nums;
 }
 
-.layout > * {
-  grid-column: 1;
+.section {
   min-width: 0;
-}
-
-.layout > .side {
-  grid-column: 2;
-  grid-row: 1 / span 12;
-}
-
-.section,
-.side {
+  max-width: 56rem;
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -66,20 +32,33 @@
   box-shadow: var(--shadow-sm);
 }
 
-.attentionList {
+.section + .section {
+  margin-top: 20px;
+}
+
+.actions {
   list-style: none;
   margin: 12px 0 0;
   padding: 0;
-  border-bottom: 1px solid var(--line);
 }
 
-.attentionList > li {
+.actions > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
   border-top: 1px solid var(--line);
-  padding: 10px 0;
 }
 
-.attentionList p {
+.actions p {
+  flex: 1 1 18rem;
   margin: 0;
+}
+
+.more {
+  margin: 16px 0 0;
 }
 
 .application {
@@ -125,19 +104,4 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 16px;
-}
-
-@media (max-width: 900px) {
-  .counts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .layout > .side {
-    grid-column: 1;
-    grid-row: auto;
-  }
 }

@@ -48,25 +48,18 @@ export default function Leaderboard({
   return (
     <section aria-labelledby="leaderboard-title" className={styles.board}>
       <h2 id="leaderboard-title">
-        {domain ? `${domain.name} leaderboard` : "Leaderboard"}
+        {domain ? `${domain.name} ` : ""}
+        {saved ? (domain ? "shortlist" : "Shortlist") : domain ? "leaderboard" : "Leaderboard"}
       </h2>
       <p className={styles.intro}>
-        Only candidates who chose to list with your company appear here. Each
-        is ranked by their latest interview with a professional interviewer.
-        Ranks compare only candidates scored with the same scoring guide in the
-        same domain, so each heading below starts a separate ranking. Equal
-        scores share a rank.
-      </p>
-      <p className={styles.legend}>
-        Interview score: weighted total out of 100. Criterion ratings run from
-        0 (lowest) to 4 (highest), each judged against written descriptions in
-        the scoring guide.
+        Ranked by latest interview score out of 100. Each heading starts a
+        separate ranking; criteria are rated 0 to 4.
       </p>
       {!items.length && (
         <div className="divider">
           <p>
             {saved
-              ? "No shortlisted candidates here yet. Clear “Shortlist only” to see everyone listed with your company."
+              ? "No shortlisted candidates here yet. Open the Leaderboard tab to see everyone listed with your company."
               : `No candidates have listed with your company${domain ? " in " + domain.name : ""} yet. Candidates opt in one company at a time, so this list grows as they choose you.`}
           </p>
           {elsewhere.length > 0 && (
@@ -82,7 +75,7 @@ export default function Leaderboard({
             </p>
           )}
           <p className="small muted">
-            Interview results candidates shared directly appear below.
+            Results shared directly with your company are under Shared with you.
           </p>
         </div>
       )}

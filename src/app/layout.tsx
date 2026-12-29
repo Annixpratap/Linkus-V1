@@ -1,3 +1,4 @@
+import { demoEnabled } from "@/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "./marks";
@@ -7,6 +8,7 @@ import { signOut } from "@/auth";
 import { optionalSessionActor } from "@/lib/session";
 import { clerkConfigured } from "@/lib/clerk-config";
 import { privacyIntakeAvailable } from "@/features/privacy/service";
+import { hasInterviewerApplication } from "@/features/professionals/service";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -36,21 +38,30 @@ export default async function Layout({
   const actor = identity?.user;
   const roles = new Set(actor?.roles.map((role) => role.role) ?? []);
   const primaryRole = actor?.roles[0]?.role;
+  const isCandidate = roles.has("CANDIDATE");
+  const interviews = actor && isCandidate ? await hasInterviewerApplication(actor.id) : false;
   const links = [
-    ...(roles.has("CANDIDATE")
+    ...(isCandidate
       ? [
-          { href: "/candidate", label: "Workspace" },
+          { href: "/candidate", label: "Home" },
           { href: "/candidate/profile", label: "Profile" },
-          { href: "/candidate/practice", label: "Practice" },
+          { href: "/candidate/practice", label: "Practice", also: ["/candidate/quizzes"] },
+          { href: "/candidate/interviews", label: "Interviews" },
           { href: "/candidate/visibility", label: "Get discovered" },
-          { href: "/professional", label: "Interview others" },
         ]
       : []),
+    ...(interviews ? [{ href: "/professional", label: "Interviewing" }] : []),
     ...(roles.has("EMPLOYER")
       ? [{ href: "/employer", label: "Find candidates" }]
       : []),
     ...(roles.has("ADMIN")
       ? [{ href: "/admin", label: "Administration" }]
+      : []),
+  ];
+  // Less frequent destinations live in the account menu, not the main bar.
+  const accountLinks = [
+    ...(isCandidate && !interviews
+      ? [{ href: "/professional", label: "Become an interviewer" }]
       : []),
     ...(privacyIntakeAvailable
       ? [{ href: "/account/privacy", label: "Privacy requests" }]
@@ -106,18 +117,20 @@ export default async function Layout({
               <div className="nav-user">
                 {actor ? (
                   <>
-                    <span className="user-pill">
-                      <Avatar name={actor.name} small />
-                      <span>{actor.name}</span>
-                      {primaryRole && (
-                        <span
-                          className="muted small"
-                          style={{ fontWeight: 500 }}
-                        >
-                          · {primaryRole.toLowerCase()}
-                        </span>
-                      )}
-                    </span>
+                    <details className="account-menu">
+                      <summary className="user-pill" aria-label={`Account menu for ${actor.name}`}>
+                        <Avatar name={actor.name} small />
+                        <span className="account-name">{actor.name}</span>
+                      </summary>
+                      <div className="account-panel">
+                        {primaryRole && (
+                          <p className="small muted">Signed in as {primaryRole.toLowerCase()}</p>
+                        )}
+                        {accountLinks.map((item) => (
+                          <Link key={item.href} href={item.href}>{item.label}</Link>
+                        ))}
+                      </div>
+                    </details>
                     {identity?.source === "clerk" ? (
                       <SignOutButton redirectUrl="/login">
                         <button className="nav-button">Sign out</button>
@@ -145,8 +158,8 @@ export default async function Layout({
           <footer className="site-footer">
             <div className="site-footer-inner">
               <span>
-                Linkus · Invitation-only local pilot · Synthetic demonstration
-                content.
+                Linkus · By invitation only
+                {demoEnabled && " · Demonstration content"}
               </span>
               <span>
                 Practice and interview results support human judgment.

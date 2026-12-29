@@ -9,10 +9,15 @@ export const questionInput = z.object({
   options: z.array(z.string().trim().min(1).max(500)).length(4),
   correctIndex: z.number().int().min(0).max(3),
 });
-const draftInput = z.object({
-  assessmentId: z.string(),
+const versionInput = z.object({
   timeLimitMinutes: z.number().int().min(1).max(180),
   questions: z.array(questionInput).min(1).max(100),
+});
+const draftInput = versionInput.extend({ assessmentId: z.string() });
+const assessmentInput = versionInput.extend({
+  domainId: z.string().min(1, "Choose a domain."),
+  title: z.string().trim().min(3).max(100),
+  level: z.enum(["Beginner", "Intermediate", "Advanced"]),
 });
 export async function adminDashboard(userId: string, page = 1) {
   await requireRole(userId, "ADMIN");
@@ -42,6 +47,7 @@ export async function adminDashboard(userId: string, page = 1) {
     }),
     db.domain.findMany({ include: { topics: true } }),
     db.assessment.findMany({
+      orderBy: [{ title: "asc" }, { id: "asc" }],
       include: { versions: { orderBy: { number: "desc" } } },
     }),
     db.auditEvent.findMany({
@@ -208,6 +214,60 @@ export async function saveTopic(userId: string, input: unknown) {
     });
   });
 }
+function draftVersion(data: z.infer<typeof versionInput>, number: number) {
+  return {
+    number,
+    timeLimitMinutes: data.timeLimitMinutes,
+    questions: {
+      create: data.questions.map((q, position) => ({
+        text: q.text,
+        topic: q.topic,
+        position,
+        points: 1,
+        options: {
+          create: q.options.map((text, index) => ({
+            text,
+            position: index,
+            correct: index === q.correctIndex,
+          })),
+        },
+      })),
+    },
+  };
+}
+// Create a quiz with its first draft, so an empty installation can start.
+export async function createAssessment(userId: string, input: unknown) {
+  await requireRole(userId, "ADMIN");
+  const data = assessmentInput.parse(input);
+  return db.$transaction(async (tx) => {
+    // The domain lock makes the duplicate-title check safe under double submit.
+    const domain = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Domain" WHERE id = ${data.domainId} FOR UPDATE`;
+    if (!domain.length) throw new AccessError();
+    if (await tx.assessment.count({
+      where: { domainId: data.domainId, title: { equals: data.title, mode: "insensitive" } },
+    }))
+      throw new Error("ASSESSMENT_EXISTS");
+    const assessment = await tx.assessment.create({
+      data: {
+        domainId: data.domainId,
+        title: data.title,
+        level: data.level,
+        versions: { create: draftVersion(data, 1) },
+      },
+      include: { versions: { select: { id: true } } },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        action: "ASSESSMENT_CREATED",
+        targetId: assessment.id,
+        detail: data.title,
+      },
+    });
+    return assessment;
+  });
+}
 export async function createDraft(userId: string, input: unknown) {
   await requireRole(userId, "ADMIN");
   const data = draftInput.parse(input);
@@ -220,23 +280,7 @@ export async function createDraft(userId: string, input: unknown) {
     const version = await tx.assessmentVersion.create({
       data: {
         assessmentId: data.assessmentId,
-        number: (last?.number ?? 0) + 1,
-        timeLimitMinutes: data.timeLimitMinutes,
-        questions: {
-          create: data.questions.map((q, position) => ({
-            text: q.text,
-            topic: q.topic,
-            position,
-            points: 1,
-            options: {
-              create: q.options.map((text, index) => ({
-                text,
-                position: index,
-                correct: index === q.correctIndex,
-              })),
-            },
-          })),
-        },
+        ...draftVersion(data, (last?.number ?? 0) + 1),
       },
     });
     await tx.auditEvent.create({

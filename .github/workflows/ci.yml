@@ -46,3 +46,34 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: linkus
+          POSTGRES_PASSWORD: linkus_local_only
+          POSTGRES_DB: linkus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U linkus -d linkus"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Placeholder keys: well formed, for a Clerk application that does not exist.
+      CLERK_PUBLIC: pk_live_Y2xlcmsuZXhhbXBsZS5jb20k
+      DATABASE_URL: postgresql://linkus:linkus_local_only@127.0.0.1:5432/linkus
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="$CLERK_PUBLIC" --tag linkus .
+      - run: docker run --rm --network host --env DATABASE_URL linkus node node_modules/prisma/build/index.js migrate deploy
+      - run: >-
+          docker run --detach --name linkus --network host --volume resumes:/data
+          --env DATABASE_URL --env PORT=3101
+          --env APP_ORIGIN=https://app.example.com
+          --env CLERK_SECRET_KEY=sk_live_placeholder_for_ci_only
+          linkus
+      - run: node scripts/check-hosted.mjs 3101 https://app.example.com
+      - if: failure()
+        run: docker logs linkus

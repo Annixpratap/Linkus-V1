@@ -49,7 +49,7 @@ test("reviewers compare evidence and candidates see only published feedback", as
     .getByRole("button", { name: "Continue as Alex", exact: true })
     .click();
   await page.waitForURL(/\/(professional|candidate)$/);
-  await page.goto("/professional");
+  await page.goto("/professional/evaluations");
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
   const form = page
@@ -139,6 +139,7 @@ test("reviewers compare evidence and candidates see only published feedback", as
     .getByRole("button", { name: "Continue as Maya", exact: true })
     .click();
   await candidate.waitForURL(/\/candidate$/);
+  await candidate.goto("/candidate/interviews");
   const feedback = candidate
     .getByRole("region", { name: "Interview feedback" })
     .locator("article")

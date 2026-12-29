@@ -6,7 +6,7 @@ Reviewed on 2026-12-25 (Asia/Calcutta). The [policy](decisions/0029-recommended-
 
 Run `npm.cmd test` to migrate the isolated database. Run `npm.cmd run privacy:inventory -- --details` to inspect each public application column, foreign key definition, delete action and non-internal trigger. The tool reads PostgreSQL metadata from local `linkus_test` in a read-only transaction. It does not open files or query private row values. Run `npm.cmd run privacy:inventory -- --check` to compare with this review. A changed fingerprint requires reviewing the differences, including database-version formatting changes.
 
-The baseline covers 38 application tables, 268 columns, 63 foreign keys, 25 direct user references and 14 application triggers. Since the 2026-12-13 review it adds saved practice, candidate listing fields and [application recusals](decisions/0079-application-review-recusal.md). Prisma migration history is excluded. The column, foreign key and trigger fingerprint is `217be905ebd6092eb187015ed272e720946449bd0104155a21b3eb836409698c`. It does not cover application code, external storage or check constraints.
+The baseline covers 39 application tables, 273 columns, 64 foreign keys, 26 direct user references and 14 application triggers. Since the 2026-12-13 review it adds saved practice, candidate listing fields, [application recusals](decisions/0079-application-review-recusal.md) and [privacy answers with a file deletion queue](decisions/0082-hosting-readiness.md). Prisma migration history is excluded. The column, foreign key and trigger fingerprint is `3192e0c79935ae631fb684af0ad2ca0a959ab3ddba870c2110987c432ac73332`. It does not cover application code, external storage or check constraints.
 
 ## Preview counts
 
@@ -49,7 +49,7 @@ Run `python -B scripts/check-media-retention.py` for the temporary metadata fixt
 | Reviewer decisions | InterviewConflict.declarerId, InterviewConflict.reviewedById, InterviewEvaluation.evaluatorId, InterviewEvaluation.correctedById | Resolve conflicts, protect submitted evaluations and ratings, and follow self-referencing correction chains. |
 | Publication | InterviewEvaluationShare.candidateId, InterviewEvaluationShare.grantedById | Grants belong to specific revisions. Both evidence types store shortlist time, review start and contact status on their grant. |
 | Recording and delivery | InterviewRecordingConsent.participantId, InterviewRecordingConsent.interviewerId, InterviewNotification.recipientId | Recording jobs reference the session. Pending work, consent and the two-party file bundle have separate lifecycles. |
-| Privacy and audit | PrivacyRequest.userId, AuditEvent.actorId | Free text, actor IDs, embedded targets and event detail can identify people even after profile removal. |
+| Privacy and audit | PrivacyRequest.userId, PrivacyRequest.resolvedById, AuditEvent.actorId | Free text, actor IDs, embedded targets and event detail can identify people even after profile removal. |
 
 ## Non-relational data
 

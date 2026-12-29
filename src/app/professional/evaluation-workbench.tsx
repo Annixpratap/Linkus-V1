@@ -41,13 +41,10 @@ export default function EvaluationWorkbench({
       <h2 id="evaluation-workbench-heading">Evaluations to submit</h2>
       <p className="small muted">Describe what the candidate demonstrated and how it supports each rating. Candidates see observations after publication. Employers cannot see them.</p>
       {sessions.length > VISIBLE && <p className="small" role="status">Showing the {VISIBLE} most recent of {sessions.length} completed interviews waiting for your evaluation. Submit these to see the rest.</p>}
-      {sessions.length === 0 ? <p className="small muted">No completed sessions are ready for evaluation.</p> : sessions.slice(0, VISIBLE).map((session) => (
-        <article className="divider" key={session.id}>
-          <h3>{session.domain.name} · {session.candidate.name}</h3>
-          <p className="small muted">Interview date: {new Date(session.startsAt).toLocaleDateString("en")}</p>
-          {session.rubricOptions.map((rubric) => (
-            // One disclosure per scoring guide; opens directly when there is only one.
-            <details className="divider" key={rubric.id} open={session.rubricOptions.length === 1}>
+      {sessions.length === 0 ? <p className="small muted">No completed sessions are ready for evaluation.</p> : sessions.slice(0, VISIBLE).map((session, index) => {
+        const guide = (rubric: (typeof session.rubricOptions)[number], open: boolean) => (
+          // One disclosure per scoring guide; the first opens directly.
+          <details className="divider" key={rubric.id} open={open}>
             <summary>Evaluate with {rubric.rubric.title}, scoring guide {rubric.number}</summary>
             <ActionForm action={submitInterviewEvaluation} className="divider">
               <input name="sessionId" type="hidden" value={session.id} />
@@ -64,13 +61,27 @@ export default function EvaluationWorkbench({
               </ol>
               <ActionSubmit pendingLabel="Submitting…">Submit private evaluation</ActionSubmit>
             </ActionForm>
-            </details>
-          ))}
-        </article>
-      ))}
+          </details>
+        );
+        const [first, ...others] = session.rubricOptions;
+        // One interview open at a time keeps the queue scannable.
+        return (
+          <details className="divider" key={session.id} open={index === 0}>
+            <summary>{session.domain.name} · {session.candidate.name} · interviewed {new Date(session.startsAt).toLocaleDateString("en")}</summary>
+            {guide(first, true)}
+            {others.length > 0 && (
+              <details className="divider">
+                <summary>Use another scoring guide ({others.length})</summary>
+                {others.map((rubric) => guide(rubric, false))}
+              </details>
+            )}
+          </details>
+        );
+      })}
       <div className="divider">
-        <h3>Submitted evaluations</h3>
         {history.length === 0 ? <p className="small muted">No evaluations have been submitted.</p> : (
+          <details>
+          <summary>Submitted evaluations ({history.length})</summary>
           <ol className="plain-list">
             {history.map((item) => (
               <li className="divider" key={item.id}>
@@ -79,6 +90,7 @@ export default function EvaluationWorkbench({
               </li>
             ))}
           </ol>
+          </details>
         )}
       </div>
     </section>

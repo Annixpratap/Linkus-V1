@@ -38,6 +38,7 @@ async function login(page: Page, name: string) {
 test("all tracks offer a second quiz and a second interview scenario", async ({page},info) => {
   test.setTimeout(60000);
   await login(page,"Noah");
+  await page.goto("/candidate/quizzes");
   await expandAll(page);
   for(const {title} of Object.values(appliedQuizzes)) {
     const entry = page.locator(".assessment-entry").filter({has:page.getByRole("heading",{name:title,exact:true})});
@@ -169,6 +170,7 @@ test("candidate quiz, resume, sharing, isolation and immediate revocation", asyn
   const candidateContext = await browser.newContext();
   const candidate = await candidateContext.newPage();
   await login(candidate, "Maya");
+  await candidate.goto("/candidate/quizzes");
   await expect(
     candidate.getByRole("button", { name: "Frontend Engineering", exact: true }),
   ).toBeVisible();
@@ -226,13 +228,14 @@ test("candidate quiz, resume, sharing, isolation and immediate revocation", asyn
   }
   const employer = await browser.newPage();
   await login(employer, "Northstar");
+  await employer.getByRole("link", { name: "Shared with you" }).click();
   const reportLink = employer.locator('a[href^="'+new URL(resultUrl).pathname+'?grant="]');
   const report = employer.locator("section").filter({has:reportLink}).last();
   await report.getByText("Add to shortlist").click();
   await expect(report.getByText("Remove from shortlist")).toBeVisible();
-  await employer.getByLabel("Shortlist only").check();
-  await employer.getByLabel("Evidence type").selectOption("quiz");
-  await employer.getByText("Apply filters",{exact:true}).click();
+  const filters = employer.getByRole("navigation", { name: "Filter shared results" });
+  await filters.getByRole("link", { name: "Quizzes" }).click();
+  await filters.getByRole("link", { name: "Shortlisted only" }).click();
   await expect(employer).toHaveURL(/saved=1/);
   await report.getByText("Request contact").click();
   await expect(report.getByText(/Awaiting reply/)).toBeVisible();
@@ -275,7 +278,7 @@ test("candidate quiz, resume, sharing, isolation and immediate revocation", asyn
   await expect(
     employer.getByRole("heading", { name: "Result unavailable" }),
   ).toBeVisible();
-  await employer.goto("/employer?saved=1");
+  await employer.goto("/employer?view=shared&saved=1");
   await expect(report).toHaveCount(0);
   await candidateContext.close();
   await employer.close();
@@ -337,6 +340,7 @@ test("professional applies and administrator reviews", async ({ browser }) => {
   test.setTimeout(90000);
   const professional = await browser.newPage();
   await login(professional, "Alex");
+  await professional.goto("/professional/domains");
   await expect(
     professional.getByRole("heading", { name: "Your applications" }),
   ).toBeVisible();
@@ -425,15 +429,22 @@ test("administrator drafts, edits and publishes an assessment", async ({
   await login(page, "Sam");
   await page.getByText("Create a draft version", { exact: true }).click();
   const form = page.locator("form").filter({
-    has: page.locator("textarea[name=questions]"),
+    has: page.locator("select[name=assessmentId]"),
   });
+  const quizTitle = "Machine Learning Essentials";
+  await form.getByLabel("Assessment").selectOption({ label: quizTitle });
   await form
     .locator("textarea[name=questions]")
     .fill(JSON.stringify(demoQuestions));
   await form.getByRole("button", { name: "Create draft", exact: true }).click();
   await expect(form.getByRole("status")).toContainText("Draft created.");
   await page.reload();
-  await page.getByRole("link", { name: /Version .* DRAFT/ }).first().click();
+  await page
+    .locator("div.divider")
+    .filter({ has: page.getByRole("heading", { name: quizTitle, exact: true }) })
+    .getByRole("link", { name: /Version .* DRAFT/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/admin\/versions\//);
   const question = page
     .locator("form")
@@ -473,6 +484,7 @@ test("administrator drafts, edits and publishes an assessment", async ({
   const student = await browser.newPage();
   await student.emulateMedia({ reducedMotion: "reduce" });
   await login(student, "Noah");
+  await student.goto("/candidate/quizzes");
   await expandAll(student);
   const entry = student.locator(".assessment-entry").filter({ hasText: "Machine Learning Essentials" });
   const review = entry.getByRole("button", { name: /^Review quiz · Machine Learning Essentials · version \d+$/ });
@@ -498,7 +510,7 @@ test("administrator drafts, edits and publishes an assessment", async ({
   await student.waitForURL(/\/candidate\/attempts\//);
   expect(await attempts()).toBe(1);
   const attemptUrl = student.url();
-  await student.goto("/candidate");
+  await student.goto("/candidate/quizzes");
   await expect(entry.locator("button")).toHaveCount(0);
   await entry.getByRole("link", { name: /^Resume quiz · Machine Learning Essentials · version \d+$/ }).click();
   await expect(student).toHaveURL(attemptUrl);
@@ -591,7 +603,7 @@ test("administrator drafts, edits and publishes an assessment", async ({
   const resultUrl = student.url();
   await student.goto(path);
   await expect(student).toHaveURL(resultUrl);
-  await student.goto("/candidate");
+  await student.goto("/candidate/quizzes");
   await expandAll(student);
   await expect(entry.locator("button, a")).toHaveCount(1);
   for (const width of [390, 1440]) {
@@ -614,7 +626,7 @@ test("candidate workspace fits desktop and mobile and rejects cross-origin write
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
-    page.getByRole("heading", { name: /Show hiring teams what you can do/ }),
+    page.getByText("Your next step", { exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -669,9 +681,12 @@ test("approved interviewer publishes a slot and candidate books it", async ({ br
   const professionalContext = await browser.newContext();
   const professional = await professionalContext.newPage();
   await login(professional, "Alex");
+  await professional.goto("/professional?sessions=all");
+  const dates = await professional.locator('time[datetime]').evaluateAll(nodes => nodes.map(n => Date.parse(n.getAttribute('datetime')!)).filter(Number.isFinite));
+  await professional.goto("/professional/availability");
+  dates.push(...await professional.locator('time[datetime]').evaluateAll(nodes => nodes.map(n => Date.parse(n.getAttribute('datetime')!)).filter(Number.isFinite)));
   const form = professional.locator('form').filter({has: professional.locator('input[name=localStartsAt]')});
   await expect(form).toBeVisible();
-  const dates = await professional.locator('time[datetime]').evaluateAll(nodes => nodes.map(n => Date.parse(n.getAttribute('datetime')!)).filter(Number.isFinite));
   const start = new Date(Math.max(Date.now() + 7 * 86400000, ...dates) + 86400000);
   start.setUTCHours(12, 0, 0, 0);
   await form.getByLabel('Start date and time').fill(start.toISOString().slice(0,16));
@@ -680,6 +695,7 @@ test("approved interviewer publishes a slot and candidate books it", async ({ br
   await expect(form.getByRole('status')).toContainText('Availability published', {timeout: 20000});
   const candidate = await browser.newPage();
   await login(candidate, 'Maya');
+  await candidate.goto('/candidate/interviews');
   await expandAll(candidate);
   const slot = candidate.locator('section[aria-labelledby="interview-slots-heading"] li').filter({has:candidate.locator(`time[datetime="${start.toISOString()}"]`)});
   const button = slot.getByRole('button', {name:/Book this time: .*UTC/});
@@ -698,7 +714,7 @@ test("approved interviewer publishes a slot and candidate books it", async ({ br
   expect(reminder).toContain("TRIGGER:-PT15M");
   expect(reminder).toContain("DTSTART:"+start.toISOString().replace(/[-:]/g,"").replace(".000",""));
   await expect(slot).toHaveCount(0);
-  await professional.reload();
+  await professional.goto("/professional?sessions=all");
   const scheduled = professional.locator('section[aria-labelledby="sessions-heading"] li').filter({has:professional.locator(`time[datetime="${start.toISOString()}"]`)});
   async function openSession() {
     await expect(scheduled).toHaveCount(1);
@@ -716,10 +732,12 @@ test("approved interviewer publishes a slot and candidate books it", async ({ br
   }
   await expect(scheduled).toContainText('Maya');
   const alternate = new Date(start.getTime() + 7200000);
+  await professional.goto("/professional/availability");
   await form.getByLabel('Start date and time').fill(alternate.toISOString().slice(0,16));
   await form.getByLabel('IANA timezone').fill('UTC');
   await form.getByRole('button', {name:'Publish availability',exact:true}).click();
   await expect(form.getByRole('status')).toContainText('Availability published', {timeout: 20000});
+  await professional.goto("/professional?sessions=all");
   await openSession();
   const picker = scheduled.getByLabel("New time");
   await expect(picker).toHaveCount(0);

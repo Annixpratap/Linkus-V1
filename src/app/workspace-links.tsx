@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-type Item = { href: string; label: string };
+type Item = { href: string; label: string; also?: string[] };
 
 export default function WorkspaceLinks({
   items,
@@ -17,7 +17,11 @@ export default function WorkspaceLinks({
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const active = items
-    .filter((item) => path === item.href || path.startsWith(item.href + "/"))
+    .filter((item) =>
+      [item.href, ...(item.also ?? [])].some(
+        (href) => path === href || path.startsWith(href + "/"),
+      ),
+    )
     .sort((a, b) => b.href.length - a.href.length)[0];
   useEffect(() => {
     if (!expanded) return;

@@ -1,7 +1,7 @@
 import { currentUser } from "@/lib/session";
 import { adminDashboard } from "@/features/administration/service";
 import { privacyIntakeAvailable } from "@/features/privacy/service";
-import { recuse, review, topic, draft, provision, revokeMember } from "@/app/actions";
+import { recuse, review, topic, draft, newQuiz, provision, revokeMember } from "@/app/actions";
 import Link from "next/link";
 import { ActionForm, ActionSubmit } from "@/app/action-form";
 import { approvedOpenAvailabilityForOperator, pendingNoShowReviews, pendingReassignments } from "@/features/interviews/service";
@@ -23,6 +23,35 @@ const statusBadge: Record<string, string> = {
   DRAFT: "badge-warning",
   REJECTED: "badge-danger",
 };
+
+function QuestionFields() {
+  return (
+    <>
+      <label>
+        Minutes
+        <input
+          name="minutes"
+          type="number"
+          min={1}
+          max={180}
+          defaultValue={20}
+          required
+        />
+      </label>
+      <label>
+        Question JSON
+        <textarea
+          name="questions"
+          className="mono small"
+          required
+          placeholder={
+            '[{"text":"Question?","topic":"Basics","options":["A","B","C","D"],"correctIndex":0}]'
+          }
+        />
+      </label>
+    </>
+  );
+}
 
 export default async function Admin({
   searchParams,
@@ -147,9 +176,7 @@ export default async function Admin({
             </div>
             <p className="small muted">
               {a.years} years ·{" "}
-              <a href={a.profileUrl} rel="noreferrer" target="_blank">
-                Professional profile
-              </a>
+              {a.profileUrl ? <a href={a.profileUrl} rel="noreferrer" target="_blank">Professional profile</a> : "Profile removed"}
             </p>
             <p className="small">{a.references}</p>
             {a.reason && (
@@ -229,7 +256,40 @@ export default async function Admin({
               </div>
             </div>
           ))}
-          <details className="divider" style={{ marginTop: 18 }}>
+          {!data.domains.length && <p className="muted small">Add a domain before creating a quiz.</p>}
+          {data.domains.length > 0 && <details className="divider" style={{ marginTop: 18 }}>
+            <summary>Create a quiz</summary>
+            <p className="small muted">
+              The quiz starts as a draft. Candidates see it after you review
+              and publish its ten questions.
+            </p>
+            <ActionForm action={newQuiz}>
+              <label>
+                Domain
+                <select name="domainId" required defaultValue="">
+                  <option value="" disabled>Choose a domain</option>
+                  {data.domains.map((d) => (
+                    <option value={d.id} key={d.id}>{d.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Quiz title
+                <input name="title" minLength={3} maxLength={100} required />
+              </label>
+              <label>
+                Level
+                <select name="level" defaultValue="Beginner">
+                  <option>Beginner</option>
+                  <option>Intermediate</option>
+                  <option>Advanced</option>
+                </select>
+              </label>
+              <QuestionFields />
+              <ActionSubmit pendingLabel="Creating quiz…">Create quiz</ActionSubmit>
+            </ActionForm>
+          </details>}
+          {data.assessments.length > 0 && <details className="divider" style={{ marginTop: 18 }}>
             <summary>Create a draft version</summary>
             <p className="small muted">
               Import a reviewed question array: text, topic, four options, and
@@ -247,31 +307,10 @@ export default async function Admin({
                   ))}
                 </select>
               </label>
-              <label>
-                Minutes
-                <input
-                  name="minutes"
-                  type="number"
-                  min={1}
-                  max={180}
-                  defaultValue={20}
-                  required
-                />
-              </label>
-              <label>
-                Question JSON
-                <textarea
-                  name="questions"
-                  className="mono small"
-                  required
-                  placeholder={
-                    '[{"text":"Question?","topic":"Basics","options":["A","B","C","D"],"correctIndex":0}]'
-                  }
-                />
-              </label>
+              <QuestionFields />
               <ActionSubmit pendingLabel="Creating draft…">Create draft</ActionSubmit>
             </ActionForm>
-          </details>
+          </details>}
         </section>
 
         <section className="card">

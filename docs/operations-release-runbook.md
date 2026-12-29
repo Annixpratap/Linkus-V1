@@ -1,5 +1,7 @@
 # Pre-hosting release, backup, and recovery runbook
 
+> Start with [Going live](go-live.md). A container, a Render Blueprint and a health check exist since 2026-12-25 under [ADR 0082](decisions/0082-hosting-readiness.md). No environment has been created.
+
 **Status:** provider-neutral preparation only. No staging or production environment is configured, and no deployment or backup job has been authorized or run.
 
 ## Decisions still required before a real pilot

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { privateResumeDirectory } from "./storage";
+import { privateResumeDirectory, resumePath } from "./storage";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { AccessError } from "@/features/identity/service";
@@ -30,11 +29,6 @@ const profileInput = z.object({
     projectUrl: optionalHttpsUrl,
   }).strict()).max(MAX_PROJECTS),
 }).strict();
-
-function resumePath(storageKey: string) {
-  const key = z.string().uuid().parse(storageKey);
-  return path.join(privateResumeDirectory(), `${key}.pdf`);
-}
 
 async function requireCandidate(userId: string) {
   const user = await db.user.findUnique({

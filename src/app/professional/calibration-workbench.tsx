@@ -12,9 +12,9 @@ export default function CalibrationWorkbench({ cases, className = "divider" }: {
       <p className="eyebrow">Private practice review</p>
       <h2 id="calibration-workbench-heading">Calibration cases</h2>
       <p className="small muted">Rate the shared synthetic scenario independently. Your ratings are private and used only for descriptive agreement measurement.</p>
-      {!cases.length ? <p className="small muted">No calibration cases are currently available for your approved domains.</p> : cases.map((item, index) => (
-        // One case open at a time keeps a long queue scannable.
-        <details className="divider" key={item.id} open={index === 0}>
+      {!cases.length ? <p className="small muted">No calibration cases are currently available for your approved domains.</p> : (() => {
+        const entry = (item: (typeof cases)[number], open: boolean) => (
+        <details className="divider" key={item.id} open={open}>
           <summary><strong>{item.title}</strong> · {item.rubricVersion.rubric.domain.name} · {item.rubricVersion.rubric.title}, scoring guide {item.rubricVersion.number}</summary>
           <p>{item.scenario}</p>
           <ActionForm action={submitCalibrationReview}>
@@ -30,7 +30,14 @@ export default function CalibrationWorkbench({ cases, className = "divider" }: {
             <ActionSubmit pendingLabel="Submitting…">Submit calibration</ActionSubmit>
           </ActionForm>
         </details>
-      ))}
+        );
+        // One case open at a time keeps a long queue scannable.
+        const [first, ...rest] = cases;
+        return <>
+          {entry(first, true)}
+          {rest.length > 0 && <details className="divider"><summary>More calibration cases ({rest.length})</summary>{rest.map((item) => entry(item, false))}</details>}
+        </>;
+      })()}
     </section>
   );
 }

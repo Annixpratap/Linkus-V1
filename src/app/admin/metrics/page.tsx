@@ -22,7 +22,7 @@ export default async function Metrics() {
       <p>
         <Link href="/admin">Back to administration</Link>
       </p>
-      <p className="eyebrow">Synthetic data · All time</p>
+      <p className="eyebrow">All time</p>
       <h1>Workflow measures</h1>
       <p className="lead">
         These figures describe local activity only. Older records may contain

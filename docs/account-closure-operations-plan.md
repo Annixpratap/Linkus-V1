@@ -1,5 +1,7 @@
 # Privacy operator and account-closure implementation plan
 
+> Updated 2026-12-25: [ADR 0082](decisions/0082-hosting-readiness.md) implements answers and account closure, with fewer request states than planned here. Retention holds and scheduled deletion remain open. The text below is the original design.
+
 Updated: 2026-11-28 (Asia/Calcutta). Design only. No account was deactivated or deleted.
 
 ## Current boundary

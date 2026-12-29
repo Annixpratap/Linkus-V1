@@ -18,9 +18,9 @@ The [expanded catalog](docs/decisions/0056-applied-question-sets.md) includes 14
 | DSA | DSA Worked Problems | Finding a minimum-hop train route |
 | DevOps | DevOps Release Diagnostics | Rolling out a column rename |
 
-In local development, signed-in accounts can record personal-data questions, correction/erasure requests, grievances and account-closure requests at `/account/privacy`; administrators can view the private queue at `/admin/privacy`. Duplicate open requests of the same type are coalesced. Submission does not close an account, delete data or alter assessment scores. The intake is disabled in production until a verified privacy contact, named operator and response/closure workflow are established; see [ADR 0031](docs/decisions/0031-privacy-request-intake.md).
+Signed-in accounts can record personal-data questions, correction/erasure requests, grievances and account-closure requests at `/account/privacy`; administrators answer them and close accounts at `/admin/privacy`. Duplicate open requests of the same type are coalesced. Submitting a request does not itself close an account, delete data or alter assessment scores. Production accepts requests only when `PRIVACY_CONTACT_EMAIL` names a monitored address; see [ADR 0082](docs/decisions/0082-hosting-readiness.md).
 
-The owner confirmed that the public privacy contact and operator are still pending. [The account-closure operations plan](docs/account-closure-operations-plan.md) records the verification, access revocation, file, retention and backup work needed before closure can run. The [bounded accessibility review](docs/accessibility-review-2026-11-28.md) covers local naming and mobile reflow only; it does not clear the pilot accessibility gate.
+The owner confirmed that the public privacy contact and operator are still pending. [The account-closure operations plan](docs/account-closure-operations-plan.md) records the original design, including the retention and backup work that remains. The [bounded accessibility review](docs/accessibility-review-2026-11-28.md) covers local naming and mobile reflow only; it does not clear the pilot accessibility gate.
 
 Candidates can maintain education and project context and upload a private PDF résumé for assigned interviewer preparation. A [blocking conflict](docs/decisions/0051-interview-preparation-conflicts.md) suspends interviewer access to both profile and PDF. The demo stores files in ignored `.local/private-resumes/` for synthetic development. Durable private storage, retention, deletion and backup policies still require review before real use. See [ADR 0026](docs/decisions/0026-candidate-interview-profile.md).
 
@@ -32,6 +32,7 @@ Candidates can maintain education and project context and upload a private PDF r
 - [Architecture decisions](docs/decisions/0001-phase-one.md)
 - [Agent working instructions](AGENTS.md)
 - [Current context and verification status](HN.md/context.md)
+- [Going live: hosting, first administrator and launch checks](docs/go-live.md)
 - [Pre-hosting release, backup, and recovery runbook](docs/operations-release-runbook.md)
 - [Interview evidence and transcription plan](docs/interview-evidence-plan.md)
 
@@ -155,8 +156,8 @@ See the [product audit and local recovery rehearsal](docs/product-completion.md)
 ### Try the new workflows
 
 1. Sign in as Maya. Open `/candidate/practice`, choose a track, answer three prompts and follow the syllabus link. Practice has no effect on official results or leaderboard rank. Each finished three-turn session is [saved privately](docs/decisions/0074-saved-private-practice.md) with a practice rating, the number of study points the answers mention. It does not check correctness. Only the candidate sees **Your practice history**; sessions can be deleted and expire after 90 days. The server [removes expired sessions hourly](docs/decisions/0078-practice-retention-sweep.md). The default coach selects follow-ups by term overlap.
-2. As Alex, open `/professional` for booking and completion totals. Both participants can download a private calendar reminder for a scheduled interview. Update local calendars manually after changes.
-3. Maya shares a published result with Northstar. In a separate browser context Northstar opens `/employer`, filters by domain and report type, adds the report to the shortlist and requests contact. Maya can accept, decline or withdraw on `/candidate`. This only shares an interest status with that organization. Revoking and granting again clears the saved entry.
+2. As Alex, open `/professional` (tabs: Next up, Evaluations, Availability, Domains) for booking and completion totals. Both participants can download a private calendar reminder for a scheduled interview. Update local calendars manually after changes.
+3. Maya shares a published result with Northstar. In a separate browser context Northstar opens `/employer`, chooses **Shared with you**, filters by report type, adds the report to the shortlist and requests contact. Maya can accept, decline or withdraw on `/candidate`, which shows one next step. Interviews and feedback live on `/candidate/interviews`, quizzes on `/candidate/quizzes`. This only shares an interest status with that organization. Revoking and granting again clears the saved entry.
 4. Sam opens `/admin/metrics` for completion, first-result time, calibration agreement and timed shortlist measurements. Historical local clocks may differ. See [ADR 0042](docs/decisions/0042-local-product-completion.md).
 
 ### Optional language model

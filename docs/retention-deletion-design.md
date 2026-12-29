@@ -1,5 +1,7 @@
 # Retention and deletion implementation design
 
+> Updated 2026-12-25: account closure and the file deletion queue are implemented under [ADR 0082](decisions/0082-hosting-readiness.md). Deletion by age and backup replay remain open.
+
 **Status** · See the [read-only inventory](retention-inventory.md) for the 2026-12-13 database and local asset review. Local request intake exists under [ADR 0031](decisions/0031-privacy-request-intake.md). Automatic interview media expiry is a separate demo feature. Verified closure and general retention enforcement remain open under [ADR 0029](decisions/0029-recommended-pilot-data-policies.md).
 
 ## Data map and constraints

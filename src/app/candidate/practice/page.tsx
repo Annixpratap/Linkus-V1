@@ -5,6 +5,7 @@ import { practiceHistory, practiceTopics, RETENTION_DAYS } from "@/features/prac
 import { removePractice } from "./actions";
 import Conversation from "./conversation";
 import styles from "./practice.module.css";
+import PrepareTabs from "../prepare-tabs";
 
 export default async function Practice({
   searchParams,
@@ -22,16 +23,12 @@ export default async function Practice({
     topics[0];
   return (
     <article>
-      <p className="eyebrow">Private practice</p>
+      <PrepareTabs />
       <h1>Talk through a decision.</h1>
       <p className="lead">
-        Try a three-question mock interview. Feedback is automated: it can
-        miss context and does not check whether your answers are correct.
-      </p>
-      <p>
-        Linkus saves each answer and its feedback to your private practice
-        history for {RETENTION_DAYS} days. Only you can see it. Practice never
-        changes your interview rating or leaderboard rank.
+        A private three-question mock interview. Only you see it, it is kept
+        for {RETENTION_DAYS} days and it never changes your score or rank.
+        The feedback is automated and can miss context.
       </p>
       {topic ? (
         <div className="split">
@@ -138,7 +135,7 @@ export default async function Practice({
           comfortably, book a 60-minute interview with a professional. That
           score is what companies see.
         </p>
-        <Link className="button" href="/candidate#book">
+        <Link className="button" href="/candidate/interviews#book">
           Find an interview time
         </Link>
       </section>

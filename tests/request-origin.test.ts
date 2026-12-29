@@ -20,6 +20,20 @@ test("local JSON writes require the browser's literal loopback authority and pro
   expect(check("localhost:3000", "http://localhost:3000")).toBe(false);
 });
 
+test("a hosted deployment accepts only its configured public address", () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("APP_ORIGIN", "https://app.example.com/");
+  try {
+    expect(check("app.example.com", "https://app.example.com")).toBe(true);
+    // The internal listener and lookalikes are not the public address.
+    for (const origin of ["http://localhost:3100", "http://app.example.com", "https://app.example.com.evil.example", "https://evil.example", "null"])
+      expect(check("app.example.com", origin)).toBe(false);
+    expect(check("app.example.com")).toBe(false);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 test("production retains the request URL origin check", () => {
   vi.stubEnv("NODE_ENV", "production");
   try {

@@ -6,33 +6,56 @@
   font-weight: 400;
 }
 
-.filters {
-  justify-content: flex-start;
-  gap: 8px 24px;
-  margin: 0 0 12px;
-  padding: 8px 24px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-}
-
 .board {
-  margin: 40px 0 80px;
+  margin: 0 0 80px;
   overflow-wrap: anywhere;
-}
-
-.board > h2 {
-  font-size: 2.25rem;
 }
 
 .intro {
   max-width: 65ch;
+  color: var(--muted);
 }
 
-.legend {
-  max-width: 65ch;
-  font-size: 0.9375rem;
-  color: var(--muted);
+/* One compact card per directly shared result. */
+.item {
+  margin: 0 0 12px;
+  padding: 16px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.itemHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 11rem);
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.itemHead h3 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.itemHead p {
+  margin: 2px 0 0;
+}
+
+.when {
+  text-align: right;
+}
+
+.breakdown {
+  margin-top: 12px;
+}
+
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 12px;
 }
 
 .group {
@@ -215,8 +238,18 @@
 }
 
 @media (max-width: 760px) {
-  .entry {
-    padding: 0 16px;
+  .entry,
+  .item {
+    padding-inline: 16px;
+  }
+
+  .itemHead {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .when {
+    grid-column: 1 / -1;
+    text-align: left;
   }
 
   .person {

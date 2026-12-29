@@ -41,3 +41,8 @@ export async function applyInterviewer(userId: string, input: unknown) {
     });
   });
 }
+
+/** Whether the user has applied to interview, so navigation can show the interviewer workspace. */
+export async function hasInterviewerApplication(userId: string) {
+  return (await db.interviewerApplication.count({ where: { userId } })) > 0;
+}

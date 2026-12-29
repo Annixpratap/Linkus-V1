@@ -1,5 +1,7 @@
 # Controlled pilot policy register
 
+> Updated 2026-12-25: [ADR 0082](decisions/0082-hosting-readiness.md) implements privacy answers and account closure. Production intake opens only when a monitored contact is configured. The owner still needs to name the contact and operator.
+
 Prepared: 2026-11-26 (Asia/Calcutta)
 Scope: local development with synthetic data. No real-candidate pilot or deployment is authorized.
 Status: Owner delegated remaining choices to the recommended policy package in [ADR 0029](decisions/0029-recommended-pilot-data-policies.md). Defaults are recorded. Local-only request intake is implemented under [ADR 0031](decisions/0031-privacy-request-intake.md); production intake remains disabled. Published privacy contact/operator, account closure execution, retention evidence, named question bank/reviewer, accessibility review, and operational gates remain outstanding. P1-06 and real-candidate use remain blocked.

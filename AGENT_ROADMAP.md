@@ -12,6 +12,10 @@ User instructions take precedence. Within project records, this roadmap sets cur
 
 ### Next task for the next agent
 
+2026-12-29 UX [simpler workspaces](docs/decisions/0083-simpler-workspaces.md) at the owner's request ("too much information on the screen", "the flow and looks both are bad"). Candidate home now shows one next step; interviews and quizzes have their own pages; the interviewer and employer workspaces use tabs; less used links moved to an account menu. Built with two parallel agents on the interviewer and employer files. Lint, typecheck, production build and 49/49 unit and integration tests passed. Browser suite: 18 passed and 2 skipped (interview room, needs the media worker), run twice after the change. Screenshots inspected at 390 and 1440px for every candidate, employer and interviewer route; 768px and 200% zoom were not checked. Next: owner visual acceptance of the simpler flow, then hosting per [going live](docs/go-live.md) (confirm the CI image job first).
+
+2026-12-25 P1-06 and P1-07 [hosting readiness](docs/decisions/0082-hosting-readiness.md) at the owner's request. Fixed quiz saves being refused behind an HTTPS proxy. Added first-quiz creation, a required persistent résumé folder in production, privacy answers, account closure, a health check, a container, a Render Blueprint and a CI image job. [Going live](docs/go-live.md) lists the owner's steps and the known gaps. Lint, typecheck, production build and 49/49 unit and integration tests passed. The final browser run had 17 passed and 2 skipped (interview room, needs the media worker). A clean install, build, dev-tool removal, migration of an empty database, first administrator and seven hosted checks passed on Windows without Docker. The container image itself has not been built: Docker is not installed here, so the CI image job is its first test. `render.yaml` matches Render's published schema but has not been used. Nothing is deployed. Next: confirm the CI image job, then build deletion by age under ADR 0029 (first deadline 30 days after launch).
+
 2026-12-25 UX and P2 at the owner's request. A new [visual system](docs/decisions/0081-modern-visual-system.md) covers the homepage and all role workspaces. Also added: an hourly [practice retention sweep](docs/decisions/0078-practice-retention-sweep.md), [recusal from interviewer applications](docs/decisions/0079-application-review-recusal.md) and [dependency patches](docs/decisions/0080-december-dependency-advisories.md). Fixed the quiz focus race behind the intermittent publishing test. Lint, typecheck, production build and 45/45 unit and integration tests passed. The final browser run had 16 passed and 2 skipped; the skipped interview room tests need the media worker, so the room has not been checked in the new design. The log had one hydration warning, caused by a test opening disclosures before hydration. Ten routes had no horizontal overflow at 390, 768 and 1440px. 200% zoom was not checked. Production builds on Windows must start from `D:\Linkus` with an uppercase drive letter. Next: owner visual acceptance, then the room tests with the media worker. Clerk live sign-in, the privacy contact, hosting, backups, question review and real-candidate use still need owner decisions.
 
 2026-12-22 P2 [rescheduling controls](docs/decisions/0077-reschedule-picker.md) now share formatted slot choices by domain and mount the form on demand. Next, address the outstanding private-practice retention sweep under ADR 0074. Keep real-candidate data and deployment out of scope.
@@ -145,13 +149,13 @@ The handover records prior successful checks. Those results belong to the revisi
 
 ### Direction
 
-[ADR 0081](docs/decisions/0081-modern-visual-system.md) replaces the editorial look at the owner's request on 2026-12-25. Owner visual acceptance remains open. Rating rules stay in [ADR 0041](docs/decisions/0041-candidate-design-and-ratings.md).
+[ADR 0081](docs/decisions/0081-modern-visual-system.md) replaces the editorial look at the owner's request on 2026-12-25; [ADR 0083](docs/decisions/0083-simpler-workspaces.md) simplifies page composition: one next step per screen, tabs instead of long stacked pages. Owner visual acceptance remains open. Rating rules stay in [ADR 0041](docs/decisions/0041-candidate-design-and-ratings.md).
 
 Build a modern, engaging product with clear hierarchy, readable copy and an obvious next action. Use color, avatars, track icons and bars to help people scan real data. Never invent a number to fill a panel.
 
 | Token | Value/rule |
 | --- | --- |
-| Page | `#F2F4FC` |
+| Page | `#F7F8FB` |
 | Card | `#FFFFFF` with a thin border and soft shadow |
 | Surface | `#EAEEFD` |
 | Primary ink | `#111A3D` |

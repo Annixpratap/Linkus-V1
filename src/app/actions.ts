@@ -6,7 +6,9 @@ import { publishListing } from "@/features/recruiting/discovery";
 import { AccessError } from "@/features/identity/service";
 import { startAttempt } from "@/features/assessments/service";
 import { setShare } from "@/features/results/service";
-import { submitPrivacyRequest } from "@/features/privacy/service";
+import { answerPrivacyRequest, submitPrivacyRequest } from "@/features/privacy/service";
+import { closeAccount, PrivacyOperationError } from "@/features/privacy/closure";
+import { ResumeStorageError } from "@/features/candidate-profile/storage";
 import { applyInterviewer } from "@/features/professionals/service";
 import {
   removeCandidateResume as removeCandidateResumeService,
@@ -48,6 +50,7 @@ import {
   submitCalibrationReview as submitCalibrationReviewService,
 } from "@/features/interviews/review";
 import {
+  createAssessment,
   createDraft,
   editDraftQuestion,
   publishVersion,
@@ -81,7 +84,10 @@ async function runAction(
     if (error instanceof InterviewInputError) {
       return { kind: "error", message: error.message };
     }
-    if (error instanceof EmployerProvisioningError) {
+    if (error instanceof ResumeStorageError) {
+      return { kind: "error", message: "Résumé uploads are not available yet." };
+    }
+    if (error instanceof EmployerProvisioningError || error instanceof PrivacyOperationError) {
       return { kind: "error", message: error.message };
     }
     if (error instanceof ZodError) {
@@ -92,6 +98,9 @@ async function runAction(
     }
     if (error instanceof Error && error.message === "QUESTION_JSON_INVALID") {
       return { kind: "error", message: "Question JSON is not valid. Correct the JSON and submit again." };
+    }
+    if (error instanceof Error && error.message === "ASSESSMENT_EXISTS") {
+      return { kind: "error", message: "This domain already has a quiz with that title." };
     }
     if (error instanceof Error && error.message === "RESUME_FILE_INVALID") {
       return { kind: "error", message: "Choose a valid PDF résumé smaller than 5 MB." };
@@ -155,7 +164,7 @@ export async function listInterview(_state:PreviousState,form:FormData){
   }));
   if(result.kind==="success"){
     revalidatePath("/candidate/visibility");
-    revalidatePath("/candidate");
+    revalidatePath("/candidate", "layout");
     revalidatePath("/employer");
     return {...result,message:"Profile listed for the selected companies."};
   }
@@ -169,7 +178,7 @@ export async function changeEvidence(_state: PreviousState, form: FormData) {
     }));
   if (result.kind === "success") {
     revalidatePath("/employer");
-    revalidatePath("/candidate");
+    revalidatePath("/candidate", "layout");
   }
   return result;
 }
@@ -201,6 +210,25 @@ export async function submitDataRequest(_state: PreviousState, form: FormData) {
   };
 }
 
+export async function answerDataRequest(_state: PreviousState, form: FormData) {
+  const result = await runAuthenticatedAction("answerDataRequest", (userId) =>
+    answerPrivacyRequest(userId, str(form, "id"), {
+      outcome: str(form, "outcome"),
+      response: str(form, "response"),
+    }),
+  );
+  if (result.kind === "success") revalidatePath("/admin/privacy");
+  return { ...result, message: result.kind === "success" ? "Answer saved. The requester can now see it." : result.message };
+}
+
+export async function closeRequestedAccount(_state: PreviousState, form: FormData) {
+  const result = await runAuthenticatedAction("closeRequestedAccount", (userId) =>
+    closeAccount(userId, str(form, "id"), str(form, "confirmEmail")),
+  );
+  if (result.kind === "success") revalidatePath("/admin/privacy");
+  return result;
+}
+
 export async function beginQuiz(_state: PreviousState, form: FormData) {
   let attemptId: string | undefined;
   const result = await runAuthenticatedAction("beginQuiz", async (userId) => {
@@ -228,7 +256,7 @@ export async function shareResult(_state: PreviousState, form: FormData) {
   if (result.kind === "success") {
     revalidatePath(`/results/${resultId}`);
     revalidatePath("/employer");
-    revalidatePath("/candidate");
+    revalidatePath("/candidate", "layout");
   }
   return {
     ...result,
@@ -250,7 +278,7 @@ export async function apply(_state: PreviousState, form: FormData) {
       references: str(form, "references"),
     });
   });
-  if (result.kind === "success") revalidatePath("/professional");
+  if (result.kind === "success") revalidatePath("/professional", "layout");
   return {
     ...result,
     message:
@@ -287,7 +315,7 @@ export async function saveCandidateProfile(_state: PreviousState, form: FormData
   if (result.kind === "success") {
     revalidatePath("/candidate/profile");
     revalidatePath("/candidate/practice/project");
-    revalidatePath("/professional");
+    revalidatePath("/professional", "layout");
   }
   return { ...result, message: result.kind === "success" ? "Profile saved." : result.message };
 }
@@ -300,7 +328,7 @@ export async function uploadCandidateResume(_state: PreviousState, form: FormDat
   });
   if (result.kind === "success") {
     revalidatePath("/candidate/profile");
-    revalidatePath("/professional");
+    revalidatePath("/professional", "layout");
   }
   return result;
 }
@@ -311,7 +339,7 @@ export async function removeCandidateResume(_state: PreviousState, _form: FormDa
   const result = await runAuthenticatedAction("removeCandidateResume", removeCandidateResumeService);
   if (result.kind === "success") {
     revalidatePath("/candidate/profile");
-    revalidatePath("/professional");
+    revalidatePath("/professional", "layout");
   }
   return { ...result, message: result.kind === "success" ? "Résumé removed." : result.message };
 }
@@ -325,8 +353,8 @@ export async function publishAvailability(_state: PreviousState, form: FormData)
     });
   });
   if (result.kind === "success") {
-    revalidatePath("/professional");
-    revalidatePath("/candidate");
+    revalidatePath("/professional", "layout");
+    revalidatePath("/candidate", "layout");
   }
   return {
     ...result,
@@ -339,8 +367,8 @@ export async function cancelAvailability(_state: PreviousState, form: FormData) 
     await cancelAvailabilityService(userId, str(form, "availabilityId"));
   });
   if (result.kind === "success") {
-    revalidatePath("/professional");
-    revalidatePath("/candidate");
+    revalidatePath("/professional", "layout");
+    revalidatePath("/candidate", "layout");
   }
   return {
     ...result,
@@ -353,10 +381,10 @@ export async function bookInterview(_state: PreviousState, form: FormData) {
     await bookInterviewService(userId, str(form, "availabilityId"));
   });
   if (result.kind === "success") {
-    revalidatePath("/candidate");
-    revalidatePath("/professional");
+    revalidatePath("/candidate", "layout");
+    revalidatePath("/professional", "layout");
     // The reserved slot leaves the list, so confirm on the workspace instead.
-    redirect("/candidate?booked=1#your-interviews");
+    redirect("/candidate/interviews?booked=1#your-interviews");
   }
   return result;
 }
@@ -366,8 +394,8 @@ export async function cancelInterview(_state: PreviousState, form: FormData) {
     await cancelInterviewService(userId, str(form, "sessionId"));
   });
   if (result.kind === "success") {
-    revalidatePath("/candidate");
-    revalidatePath("/professional");
+    revalidatePath("/candidate", "layout");
+    revalidatePath("/professional", "layout");
   }
   return { ...result, message: result.kind === "success" ? "Interview cancelled." : result.message };
 }
@@ -377,8 +405,8 @@ export async function rescheduleInterview(_state: PreviousState, form: FormData)
     await rescheduleInterviewService(userId, str(form, "sessionId"), str(form, "availabilityId"));
   });
   if (result.kind === "success") {
-    revalidatePath("/candidate");
-    revalidatePath("/professional");
+    revalidatePath("/candidate", "layout");
+    revalidatePath("/professional", "layout");
   }
   return { ...result, message: result.kind === "success" ? "Interview rescheduled." : result.message };
 }
@@ -387,7 +415,7 @@ export async function startInterview(_state: PreviousState, form: FormData) {
   const result = await runAuthenticatedAction("startInterview", async (userId) => {
     await startInterviewService(userId, str(form, "sessionId"));
   });
-  if (result.kind === "success") revalidatePath("/professional");
+  if (result.kind === "success") revalidatePath("/professional", "layout");
   return { ...result, message: result.kind === "success" ? "Interview marked in progress." : result.message };
 }
 
@@ -395,7 +423,7 @@ export async function completeInterview(_state: PreviousState, form: FormData) {
   const result = await runAuthenticatedAction("completeInterview", async (userId) => {
     await completeInterviewService(userId, str(form, "sessionId"));
   });
-  if (result.kind === "success") revalidatePath("/professional");
+  if (result.kind === "success") revalidatePath("/professional", "layout");
   return { ...result, message: result.kind === "success" ? "Interview marked complete." : result.message };
 }
 
@@ -404,8 +432,8 @@ export async function reportInterviewNoShow(_state: PreviousState, form: FormDat
     await reportInterviewNoShowService(userId, str(form, "sessionId"));
   });
   if (result.kind === "success") {
-    revalidatePath("/candidate");
-    revalidatePath("/professional");
+    revalidatePath("/candidate", "layout");
+    revalidatePath("/professional", "layout");
   }
   return { ...result, message: result.kind === "success" ? "No-show sent for operator review." : result.message };
 }
@@ -424,8 +452,8 @@ export async function reassignInterview(_state: PreviousState, form: FormData) {
   });
   if (result.kind === "success") {
     revalidatePath("/admin");
-    revalidatePath("/candidate");
-    revalidatePath("/professional");
+    revalidatePath("/candidate", "layout");
+    revalidatePath("/professional", "layout");
     revalidatePath("/employer");
   }
   return { ...result, message: result.kind === "success" ? "Interview reassigned." : result.message };
@@ -437,8 +465,8 @@ export async function cancelReassignmentRequired(_state: PreviousState, form: Fo
   });
   if (result.kind === "success") {
     revalidatePath("/admin");
-    revalidatePath("/candidate");
-    revalidatePath("/professional");
+    revalidatePath("/candidate", "layout");
+    revalidatePath("/professional", "layout");
     revalidatePath("/employer");
   }
   return { ...result, message: result.kind === "success" ? "Interview cancelled." : result.message };
@@ -449,8 +477,8 @@ export async function setInterviewMeetingUrl(_state: PreviousState, form: FormDa
     await setInterviewMeetingUrlService(userId, str(form, "sessionId"), str(form, "meetingUrl"));
   });
   if (result.kind === "success") {
-    revalidatePath("/candidate");
-    revalidatePath("/professional");
+    revalidatePath("/candidate", "layout");
+    revalidatePath("/professional", "layout");
   }
   return { ...result, message: result.kind === "success" ? "Meeting link saved for both participants." : result.message };
 }
@@ -511,7 +539,7 @@ export async function submitInterviewEvaluation(_state: PreviousState, form: For
     await submitInterviewEvaluationService(userId, str(form, "sessionId"), str(form, "rubricVersionId"), ratings);
   });
   if (result.kind === "success") {
-    revalidatePath("/professional");
+    revalidatePath("/professional", "layout");
     revalidatePath("/admin");
   }
   return { ...result, message: result.kind === "success" ? "Evaluation submitted privately for administrator review." : result.message };
@@ -523,8 +551,8 @@ export async function publishEvaluation(_state: PreviousState, form: FormData) {
   });
   if (result.kind === "success") {
     revalidatePath("/admin");
-    revalidatePath("/candidate");
-    revalidatePath("/professional");
+    revalidatePath("/candidate", "layout");
+    revalidatePath("/professional", "layout");
     revalidatePath("/employer");
   }
   return { ...result, message: result.kind === "success" ? "Evaluation published to the candidate." : result.message };
@@ -534,7 +562,7 @@ export async function declareInterviewConflict(_state: PreviousState, form: Form
   const result = await runAuthenticatedAction("declareInterviewConflict", async (userId) => {
     await declareInterviewConflictService(userId, str(form, "sessionId"), str(form, "explanation"));
   });
-  if (result.kind === "success") { revalidatePath("/professional"); revalidatePath("/admin"); }
+  if (result.kind === "success") { revalidatePath("/professional", "layout"); revalidatePath("/admin"); }
   return { ...result, message: result.kind === "success" ? "Private declaration sent for operator review." : result.message };
 }
 
@@ -544,7 +572,7 @@ export async function resolveInterviewConflict(_state: PreviousState, form: Form
     if (disposition !== "CLEARED" && disposition !== "RECUSED") throw new InterviewInputError("Choose a conflict disposition.");
     await resolveInterviewConflictService(userId, str(form, "conflictId"), disposition, str(form, "reviewNote"));
   });
-  if (result.kind === "success") { revalidatePath("/admin"); revalidatePath("/candidate"); revalidatePath("/professional"); revalidatePath("/employer"); }
+  if (result.kind === "success") { revalidatePath("/admin"); revalidatePath("/candidate", "layout"); revalidatePath("/professional", "layout"); revalidatePath("/employer"); }
   return { ...result, message: result.kind === "success" ? "Conflict decision recorded." : result.message };
 }
 
@@ -569,7 +597,7 @@ export async function setInterviewEvaluationShare(_state: PreviousState, form: F
     if (decision !== "true") throw new InterviewInputError("Choose a sharing action.");
     await setInterviewEvaluationShareService(userId, str(form, "evaluationId"), str(form, "organizationId"), str(form, "displayName"));
   });
-  if (result.kind === "success") { revalidatePath("/candidate"); revalidatePath("/candidate/visibility"); revalidatePath("/employer"); }
+  if (result.kind === "success") { revalidatePath("/candidate", "layout"); revalidatePath("/candidate/visibility"); revalidatePath("/employer"); }
   return { ...result, message: result.kind === "success" ? "Sharing updated." : result.message };
 }
 
@@ -577,7 +605,7 @@ export async function createCalibrationCase(_state: PreviousState, form: FormDat
   const result = await runAuthenticatedAction("createCalibrationCase", async (userId) => {
     await createCalibrationCaseService(userId, str(form, "rubricVersionId"), str(form, "title"), str(form, "scenario"));
   });
-  if (result.kind === "success") { revalidatePath("/admin"); revalidatePath("/professional"); }
+  if (result.kind === "success") { revalidatePath("/admin"); revalidatePath("/professional", "layout"); }
   return { ...result, message: result.kind === "success" ? "Calibration case is ready for independent review." : result.message };
 }
 
@@ -591,7 +619,7 @@ export async function submitCalibrationReview(_state: PreviousState, form: FormD
     });
     await submitCalibrationReviewService(userId, str(form, "caseId"), ratings);
   });
-  if (result.kind === "success") { revalidatePath("/professional"); revalidatePath("/admin"); }
+  if (result.kind === "success") { revalidatePath("/professional", "layout"); revalidatePath("/admin"); }
   return { ...result, message: result.kind === "success" ? "Calibration rating submitted privately." : result.message };
 }
 
@@ -633,23 +661,42 @@ export async function topic(_state: PreviousState, form: FormData) {
   });
   if (result.kind === "success") {
     revalidatePath("/admin");
-    revalidatePath("/candidate");
+    revalidatePath("/candidate", "layout");
   }
   return { ...result, message: result.kind === "success" ? "Topic saved." : result.message };
 }
 
+function questionJson(form: FormData): unknown {
+  try {
+    return JSON.parse(str(form, "questions"));
+  } catch {
+    throw new Error("QUESTION_JSON_INVALID");
+  }
+}
+
+export async function newQuiz(_state: PreviousState, form: FormData) {
+  const result = await runAuthenticatedAction("newQuiz", async (userId) => {
+    await createAssessment(userId, {
+      domainId: str(form, "domainId"),
+      title: str(form, "title"),
+      level: str(form, "level"),
+      timeLimitMinutes: Number(form.get("minutes")),
+      questions: questionJson(form),
+    });
+  });
+  if (result.kind === "success") revalidatePath("/admin");
+  return {
+    ...result,
+    message: result.kind === "success" ? "Quiz created as a draft. Review its questions before publishing." : result.message,
+  };
+}
+
 export async function draft(_state: PreviousState, form: FormData) {
   const result = await runAuthenticatedAction("draft", async (userId) => {
-    let questions: unknown;
-    try {
-      questions = JSON.parse(str(form, "questions"));
-    } catch {
-      throw new Error("QUESTION_JSON_INVALID");
-    }
     await createDraft(userId, {
       assessmentId: str(form, "assessmentId"),
       timeLimitMinutes: Number(form.get("minutes")),
-      questions,
+      questions: questionJson(form),
     });
   });
   if (result.kind === "success") revalidatePath("/admin");
@@ -724,7 +771,7 @@ export async function domain(_state: PreviousState, form: FormData) {
   });
   if (result.kind === "success") {
     revalidatePath("/admin/domains");
-    revalidatePath("/candidate");
+    revalidatePath("/candidate", "layout");
   }
   return { ...result, message: result.kind === "success" ? "Domain saved." : result.message };
 }

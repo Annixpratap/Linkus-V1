@@ -1,6 +1,18 @@
 # Project handover
 
-Updated: 2026-12-25 (Asia/Calcutta)
+Updated: 2026-12-29 (Asia/Calcutta)
+
+## Simpler workspaces — 2026-12-29
+
+Owner request: too much on screen, unclear next step, flow and look both bad. [ADR 0083](../docs/decisions/0083-simpler-workspaces.md).
+
+- Candidate: `/candidate` is now a single next-step card, recruiter requests, a progress checklist and the next three interviews. New `/candidate/interviews` (sessions, booking, feedback) and `/candidate/quizzes` (catalog, attempts). Booking redirects to `/candidate/interviews?booked=1`.
+- Navigation: Home, Profile, Practice, Interviews, Get discovered, and Interviewing when the user has an interviewer application (`hasInterviewerApplication` in the professionals service). Account menu holds "Become an interviewer" and privacy requests.
+- Interviewer: tabs Next up, Evaluations, Availability, Domains (`src/app/professional/layout.tsx`). Next up shows sessions within 7 days; `?sessions=all` shows every session.
+- Employer: tabs Leaderboard, Shortlist (`saved=1`), Shared with you (`view=shared`, with `kind` and `saved` filters). The filter form is gone. `view` was added to the employer return keys.
+- Server actions revalidate `/candidate` and `/professional` with the `layout` type.
+
+Evidence: `tsc --noEmit` and eslint clean; `next build` passed; unit and integration 49/49; browser 18 passed and 2 skipped (room tests need the media worker), twice. Browser tests were updated for the new routes and tabs. Rendered heights at 1440px with e2e data: candidate home 8,490 to 1,385px, employer 2,452 to 1,258px, interviewer home 34,038 to 1,817px, evaluations 4,087px. Screenshots inspected at 390 and 1440px; 768px and 200% zoom not checked. Owner visual acceptance is open. Next: owner review, then hosting.
 
 ## P2-06 conflict review, revisions, sharing and calibration — 2026-11-27
 
@@ -470,3 +482,5 @@ The optional loopback chat adapter was checked using synthetic responses only. T
 2026-12-22 P2 [on-demand rescheduling](../docs/decisions/0077-reschedule-picker.md) shares formatted choices by domain. The trigger stays disabled until interactive. Checked keyboard opening, closing and layout at 390 and 1440 px. Lint, typecheck, production build, 43/43 unit and integration tests and media recovery passed. Media retention had five passes and one skipped Windows symlink check. The synthetic browser run passed 16/17 including recording and interruption. Booking timed out, then passed separately after adjusting waits. The final targeted run passed without the earlier hydration warning. Next, implement the private practice retention sweep under ADR 0074. Pilot gates remain open.
 
 2026-12-25 UX and P2 at the owner's request. A new [visual system](../docs/decisions/0081-modern-visual-system.md) covers the homepage and all role workspaces. Also added: an hourly [practice retention sweep](../docs/decisions/0078-practice-retention-sweep.md), [recusal from interviewer applications](../docs/decisions/0079-application-review-recusal.md) and [dependency patches](../docs/decisions/0080-december-dependency-advisories.md). Fixed the quiz focus race behind the intermittent publishing test. Lint, typecheck, production build and 45/45 unit and integration tests passed. The final browser run had 16 passed and 2 skipped; the skipped interview room tests need the media worker, so the room has not been checked in the new design. The log had one hydration warning, caused by a test opening disclosures before hydration. Ten routes had no horizontal overflow at 390, 768 and 1440px. 200% zoom was not checked. Production builds on Windows must start from `D:\Linkus` with an uppercase drive letter. Next: owner visual acceptance, then the room tests with the media worker. Clerk live sign-in, the privacy contact, hosting, backups, question review and real-candidate use still need owner decisions.
+
+2026-12-25 P1-06 and P1-07 [hosting readiness](../docs/decisions/0082-hosting-readiness.md) at the owner's request. Fixed quiz saves being refused behind an HTTPS proxy. Added first-quiz creation, a required persistent résumé folder in production, privacy answers, account closure, a health check, a container, a Render Blueprint and a CI image job. [Going live](../docs/go-live.md) lists the owner's steps and the known gaps. Lint, typecheck, production build and 49/49 unit and integration tests passed. The final browser run had 17 passed and 2 skipped (interview room, needs the media worker). A clean install, build, dev-tool removal, migration of an empty database, first administrator and seven hosted checks passed on Windows without Docker. The container image itself has not been built: Docker is not installed here, so the CI image job is its first test. `render.yaml` matches Render's published schema but has not been used. Nothing is deployed. Next: confirm the CI image job, then build deletion by age under ADR 0029 (first deadline 30 days after launch).

@@ -8,7 +8,7 @@
 }
 :root {
   color-scheme: light;
-  --bg: #f2f4fc;
+  --bg: #f7f8fb;
   --panel: #ffffff;
   --surface: #eaeefd;
   --surface-subtle: #f6f7fe;
@@ -185,11 +185,78 @@ body:has(.quiz-deadline) > .site-header {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0;
+  padding: 4px 10px 4px 4px;
   border-radius: 99px;
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink);
+}
+
+/* Account menu: less frequent destinations behind the user's name. */
+.account-menu {
+  position: relative;
+}
+.account-menu > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.account-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.account-menu > summary:hover,
+.account-menu[open] > summary {
+  background: var(--surface);
+}
+.account-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 8px);
+  z-index: 50;
+  display: grid;
+  min-width: 220px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-md);
+}
+.account-panel p {
+  margin: 4px 10px 6px;
+}
+.account-panel a {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-weight: 550;
+  text-decoration: none;
+}
+.account-panel a:hover {
+  background: var(--surface);
+}
+
+/* Tabs: switch between views of one workspace. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs a {
+  margin-bottom: -1px;
+  padding: 10px 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 550;
+  text-decoration: none;
+}
+.tabs a:hover {
+  color: var(--ink);
+}
+.tabs a[aria-current] {
+  border-bottom-color: var(--brand);
+  color: var(--ink);
+  font-weight: 650;
 }
 
 
@@ -210,7 +277,7 @@ main:focus-visible {
 
 /* Typography */
 h1 {
-  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
   font-weight: 750;
   line-height: 1.1;
   letter-spacing: -0.025em;
@@ -495,21 +562,6 @@ button:active:not(:disabled) {
 .tone-5 { --tone: #d5effb; --tone-ink: #0b5876; }
 .tone-6 { --tone: #e9defd; --tone-ink: #5a2ba6; }
 
-/* Opening panel of a signed-in workspace. */
-.hero-panel {
-  background: var(--brand);
-  color: #ffffff;
-  border-radius: 28px;
-  padding: clamp(24px, 4vw, 48px);
-  margin-bottom: 24px;
-}
-.hero-panel :is(h1, h2, .eyebrow) {
-  color: #ffffff;
-}
-.hero-panel .lead {
-  color: #e2e7ff;
-  margin-bottom: 0;
-}
 .button.accent {
   background: var(--sun);
   color: var(--ink);
@@ -518,7 +570,6 @@ button:active:not(:disabled) {
   background: #ffc02a;
   color: var(--ink);
 }
-.hero-panel :focus-visible,
 .intro :focus-visible {
   outline-color: var(--sun);
 }
@@ -772,7 +823,7 @@ input[type="radio"] {
 }
 
 /* Accordions */
-details:where(:not(.rating-levels)) {
+details:where(:not(.rating-levels, .account-menu)) {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 13px 16px;
@@ -796,18 +847,18 @@ details summary::-webkit-details-marker {
   display: none;
 }
 
-details summary::after {
+details:where(:not(.account-menu)) > summary::after {
   content: "+";
   font-size: 1.1rem;
   font-weight: 500;
   color: var(--subtle);
 }
 
-details[open] > summary::after {
+details:where(:not(.account-menu))[open] > summary::after {
   content: "\2212";
 }
 
-details[open] > summary {
+details:where(:not(.account-menu))[open] > summary {
   margin-bottom: 10px;
 }
 
@@ -1245,7 +1296,7 @@ th {
     display: block;
     overflow-wrap: anywhere;
   }
-  .site-nav .user-pill {
+  .site-nav .account-name {
     display: none;
   }
 }
@@ -1308,7 +1359,9 @@ th {
   margin: 0 0 40px;
 }
 .candidate-path, .domain-links { gap: 8px; margin-bottom: 28px; font-size: 0.9375rem; }
-.candidate-path a, .domain-links a {
+.candidate-path { gap: 4px 20px; }
+.candidate-path a { font-weight: 600; }
+.domain-links a {
   padding: 8px 16px;
   border: 1px solid var(--line);
   border-radius: 99px;
@@ -1317,7 +1370,7 @@ th {
   font-weight: 550;
   text-decoration: none;
 }
-.candidate-path a:hover, .domain-links a:hover { border-color: var(--brand); color: var(--brand); }
+.domain-links a:hover { border-color: var(--brand); color: var(--brand); }
 .domain-links a[aria-current] * { color: inherit; }
 .domain-links a[aria-current] { background: var(--brand); border-color: var(--brand); color: #ffffff; }
 .visibility [aria-current] { color: var(--brand); font-weight: 700; }

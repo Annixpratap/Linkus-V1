@@ -64,7 +64,8 @@ model User {
   ownedInterviewEvaluationShares InterviewEvaluationShare[]   @relation("InterviewEvaluationShareOwner")
   createdCalibrationCases        InterviewCalibrationCase[]   @relation("CalibrationCaseCreator")
   calibrationReviews             InterviewCalibrationReview[]
-  privacyRequests                 PrivacyRequest[]
+  privacyRequests                PrivacyRequest[]             @relation("PrivacyRequester")
+  resolvedPrivacyRequests        PrivacyRequest[]             @relation("PrivacyResolver")
 }
 
 model UserRole {
@@ -507,7 +508,11 @@ model PrivacyRequest {
   details   String?  @db.VarChar(1000)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id])
+  response     String?   @db.VarChar(1000)
+  resolvedAt   DateTime?
+  resolvedById String?
+  user       User  @relation("PrivacyRequester", fields: [userId], references: [id])
+  resolvedBy User? @relation("PrivacyResolver", fields: [resolvedById], references: [id])
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -596,4 +601,10 @@ model InterviewCalibrationRating {
   criterion   InterviewRubricCriterion   @relation(fields: [criterionId], references: [id])
 
   @@id([reviewId, criterionId])
+}
+
+// Files awaiting removal from private storage after an account closure.
+model FileDeletion {
+  storageKey String   @id
+  createdAt  DateTime @default(now())
 }

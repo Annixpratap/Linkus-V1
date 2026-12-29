@@ -1,125 +1,105 @@
-/* Candidate workspace composition: journey, contact requests, bounded lists. */
+/* Candidate home: one next step, progress, what is coming up. */
 
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 24px 64px;
-  align-items: center;
+.nextCard {
+  margin: 0 0 40px;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--brand);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  max-width: 760px;
 }
 
-.dial {
-  position: relative;
-  width: clamp(140px, 17vw, 208px);
+.nextCard h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
 }
 
-.dial svg {
-  display: block;
-  transform: rotate(-90deg);
-}
-
-.dial circle {
-  fill: none;
-  stroke: rgb(255 255 255 / 22%);
-  stroke-width: 13;
-}
-
-.dial circle + circle {
-  stroke: var(--sun);
-}
-
-.dial span {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
+.nextLabel {
+  margin: 0;
+  color: var(--brand);
+  font-weight: 650;
   font-size: 0.875rem;
-  color: #e2e7ff;
 }
 
-.dial strong {
-  color: #ffffff;
-  font-size: clamp(1.75rem, 3vw, 2.5rem);
-  line-height: 1.1;
-  letter-spacing: -0.04em;
+.nextWhy {
+  margin: 0 0 20px;
+  color: var(--muted);
+  max-width: 55ch;
 }
 
-.journey {
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 24px 56px;
+  align-items: start;
+}
+
+.section {
   margin: 0 0 40px;
   scroll-margin-block-start: 5rem;
 }
 
-.contact {
-  margin: 0 0 56px;
-  scroll-margin-block-start: 5rem;
+.section h2 {
+  margin-bottom: 4px;
+  font-size: 1.2rem;
+}
+
+.subhead {
+  margin-top: 32px;
 }
 
 .steps {
   list-style: none;
-  counter-reset: step;
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  counter-reset: step;
+  border-top: 1px solid var(--line);
 }
 
 .step {
   counter-increment: step;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
-  gap: 6px 12px;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 4px 14px;
   align-items: center;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .step::before {
   content: counter(step);
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--brand-deep);
-  font-weight: 700;
-  font-size: 0.875rem;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 0.8125rem;
 }
 
 .stepTitle {
-  grid-column: 1 / -1;
-  margin: 8px 0 0;
-  line-height: 1.3;
+  margin: 0;
   font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .stepDetail {
-  grid-column: 1 / -1;
-  align-self: start;
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .stepState {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
-.isCurrent {
-  border: 2px solid var(--brand);
-  padding: 17px;
-}
-
 .isCurrent::before {
+  border-color: var(--brand);
   background: var(--brand);
   color: #ffffff;
 }
@@ -129,42 +109,42 @@
   font-weight: 650;
 }
 
-.isDone {
-  background: var(--good-soft);
+.isDone .stepTitle {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 .isDone::before {
   content: "✓" / "";
+  border-color: var(--good);
   background: var(--good);
   color: #ffffff;
 }
 
 .isDone .stepState {
   color: #075e45;
-  font-weight: 650;
 }
 
-.next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 22px;
-  margin-top: 28px;
+.plain {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
 }
 
-.next p {
-  margin: 0;
-  max-width: 60ch;
+.plain li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
 }
 
-.section {
-  margin-top: 40px;
-  scroll-margin-block-start: 5rem;
+.plain a {
+  font-weight: 600;
 }
 
 .requests {
   list-style: none;
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
   border-top: 1px solid var(--line-strong);
 }
@@ -191,12 +171,13 @@
 }
 
 .more {
+  display: inline-block;
   margin-top: 12px;
+  font-weight: 600;
 }
 
 .more > summary {
   cursor: pointer;
-  font-weight: 600;
   color: var(--brand);
 }
 
@@ -208,22 +189,13 @@
   max-width: 65ch;
 }
 
-@media (max-width: 1040px) {
-  .steps {
+@media (max-width: 900px) {
+  .columns {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* The step list below states the same progress in text. */
-  .dial {
-    display: none;
-  }
-
   .request {
     grid-template-columns: minmax(0, 1fr);
   }
