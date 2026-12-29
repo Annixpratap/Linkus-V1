@@ -2,6 +2,15 @@
 
 Updated: 2026-12-29 (Asia/Calcutta)
 
+## Free staging deployment — 2026-12-29
+
+At the owner's request, Linkus runs on Render's free plan with a free Neon database ([ADR 0084](../docs/decisions/0084-free-staging-on-render-and-neon.md)), set up with `neonctl` and the Render CLI after browser sign-in.
+
+- Site: https://linkus-a1ee.onrender.com (service `srv-dcprrdbrjlhs738j1jlg`, Singapore, branch `launch-readiness`, auto-deploy off). Neon project `raspy-voice-08572297` (`linkus`, `aws-ap-southeast-1`, PostgreSQL 18). Sign-in: Clerk development instance with test keys.
+- Evidence: all 25 migrations applied on Neon; deploy of 045453e is live; `/api/health` returns `{"status":"ok"}`; `/` and `/login` return 200; `/candidate` redirects when signed out. GitHub Actions on 045453e: `verify` and `image` both passed. The earlier `verify` failure on 03fb9ad was a race in concurrent quiz starts, fixed in `startAttempt`.
+- Pitfall: Git Bash rewrites arguments that start with `/` (such as `/api/health` and `/data/resumes`) into Windows paths. Pass such values through the API or set `MSYS_NO_PATHCONV=1`.
+- Not done: first administrator, Clerk sign-up restriction to invitation-only, an end-to-end sign-in on the hosted site. Résumés are lost on restart (no disk on the free plan). Synthetic data only.
+
 ## Simpler workspaces — 2026-12-29
 
 Owner request: too much on screen, unclear next step, flow and look both bad. [ADR 0083](../docs/decisions/0083-simpler-workspaces.md).
