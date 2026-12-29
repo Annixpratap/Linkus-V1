@@ -43,7 +43,7 @@ On another host, build the [Dockerfile](../Dockerfile), run `node node_modules/p
 
 ### Free staging (Render free plan and Neon)
 
-[ADR 0084](decisions/0084-free-staging-on-render-and-neon.md) records the free setup. Create a Neon project, run `migrate deploy` against it, then create a Render free web service with the Docker runtime and these extra values: `DATABASE_URL` (the Neon address), `MIGRATE_ON_START=true` and `RESUME_STORAGE_DIR=/data/resumes`. There is no disk on the free plan, so résumés are lost on each restart. Use synthetic data only. On Windows Git Bash, set `MSYS_NO_PATHCONV=1` before CLI commands that pass values starting with `/`, or Git Bash turns them into Windows paths.
+[ADR 0084](decisions/0084-free-staging-on-render-and-neon.md) records the free setup. Create a Neon project, run `migrate deploy` against it, then create a Render free web service with the Docker runtime and these extra values: `DATABASE_URL` (the Neon address), `MIGRATE_ON_START=true` and `RESUME_STORAGE_DIR=/data/resumes`. There is no disk on the free plan, so résumés are lost on each restart. Use synthetic data only. On Windows Git Bash, set `MSYS_NO_PATHCONV=1` before CLI commands that pass values starting with `/`, or Git Bash turns them into Windows paths. A Clerk development instance also needs its development origin set to the site address (Clerk Backend API `PATCH /v1/instance` with `development_origin`); without it, Clerk's hosted sign-up and Google or GitHub sign-in cannot return to the site and the browser stops on a blank page.
 
 ## 3. Create the first administrator
 
